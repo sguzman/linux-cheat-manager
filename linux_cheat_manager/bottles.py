@@ -19,21 +19,42 @@ class Bottles:
         else:
             raise BottlesError("Install Bottles or make bottles-cli available.")
 
-    def bottles(self):
+    def _json(self, arguments):
         try:
             result = subprocess.run(
-                self.command + ["--json", "list", "bottles"],
+                self.command + ["--json"] + arguments,
                 capture_output=True, text=True, timeout=30, check=True,
             )
-            data = json.loads(result.stdout)
-            if isinstance(data, dict):
-                return sorted(data)
-            if isinstance(data, list) and all(isinstance(x, str) for x in data):
-                return sorted(data)
-            raise ValueError("Unexpected bottle list format")
+            return json.loads(result.stdout)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             detail = getattr(exc, "stderr", None) or str(exc)
-            raise BottlesError(f"Could not list bottles: {detail}") from exc
+            raise BottlesError(f"Bottles command failed: {detail}") from exc
+
+    def bottles(self):
+        data = self._json(["list", "bottles"])
+        if isinstance(data, dict):
+            return sorted(data)
+        if isinstance(data, list) and all(isinstance(x, str) for x in data):
+            return sorted(data)
+        raise BottlesError("Unexpected bottle list format")
+
+    def programs(self, bottle):
+        if not bottle:
+            raise BottlesError("Select a bottle first.")
+        data = self._json(["programs", "-b", bottle])
+        if not isinstance(data, list) or not all(
+            isinstance(p, dict) and isinstance(p.get("name"), str) for p in data
+        ):
+            raise BottlesError("Unexpected Bottles program list format")
+        return sorted({p["name"] for p in data if p["name"] and not p.get("removed")})
+
+    def launch_program(self, bottle, program):
+        if not bottle or not program:
+            raise BottlesError("Select a bottle and a program first.")
+        try:
+            return subprocess.Popen(self.command + ["run", "-b", bottle, "-p", program])
+        except OSError as exc:
+            raise BottlesError(f"Could not launch Bottles: {exc}") from exc
 
     def launch(self, bottle, executable):
         if not bottle or not executable:

@@ -24,8 +24,14 @@ nixpkgs `release-26.11`. The committed `flake.lock` records the tested revision.
 1. Open the manager and select the native or Flatpak backend if auto detection
    chooses the wrong one.
 2. Refresh bottles and select the bottle containing the game.
-3. Add a trusted trainer executable. The profile remembers its bottle.
-4. Select the profile and launch it through Bottles.
+3. Optionally choose a saved Bottles program with **Choose Bottles program**.
+4. Add a trusted trainer executable. The profile remembers its bottle and selected game.
+5. Select the profile and use **Launch game** or **Launch trainer**. You can
+   change the association with **Edit**.
+
+**Add native** registers a Linux executable for direct launch. It must already
+have executable permissions. Compatibility with a Windows game running under
+Bottles depends on the trainer.
 
 Flatpak must be able to read the trainer path. If needed, grant access to the
 specific trainer directory using Bottles' Flatpak filesystem permissions.
@@ -33,8 +39,9 @@ Windows trainers vary in Wine compatibility and may require the game and
 trainer to share a process environment. A successful CLI invocation does not
 verify trainer attachment or game compatibility. Only use trainers you trust.
 
-The MrAntiFun search opens source pages in your browser. It does not download
-or execute search results automatically. Profiles are stored under
+Select MrAntiFun or FLiNG in trainer source search. Double-click a result
+to open its source page in your browser. The FLiNG index is cached for 24 hours.
+Search does not download or execute results automatically. Profiles are stored under
 `$XDG_CONFIG_HOME/linux-cheat-manager/profiles.json` (default
 `~/.config/linux-cheat-manager/profiles.json`).
 

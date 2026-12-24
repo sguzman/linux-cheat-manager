@@ -29,3 +29,25 @@ def test_cli_failure_is_reported():
     with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("bottles-cli", 30)):
         with pytest.raises(BottlesError):
             Bottles("native").bottles()
+
+
+def test_programs_and_game_launch():
+    backend = Bottles("native")
+    with patch("subprocess.run") as run:
+        run.return_value.stdout = json.dumps([
+            {"name": "Game", "removed": None},
+            {"name": "Hidden", "removed": True},
+            {"name": "Utility"},
+        ])
+        assert backend.programs("Bottle") == ["Game", "Utility"]
+        assert run.call_args.args[0] == ["bottles-cli", "--json", "programs", "-b", "Bottle"]
+    with patch("subprocess.Popen") as popen:
+        backend.launch_program("Bottle", "Game")
+        assert popen.call_args.args[0] == ["bottles-cli", "run", "-b", "Bottle", "-p", "Game"]
+
+
+def test_invalid_program_list():
+    with patch("subprocess.run") as run:
+        run.return_value.stdout = '{"unexpected": true}'
+        with pytest.raises(BottlesError):
+            Bottles("native").programs("Bottle")

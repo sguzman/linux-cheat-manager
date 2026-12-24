@@ -14,7 +14,10 @@ def load_profiles(path):
         return []
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list) or not all(
-        isinstance(p, dict) and all(isinstance(p.get(k), str) for k in ("name", "executable", "bottle"))
+        isinstance(p, dict)
+        and all(isinstance(p.get(k), str) for k in ("name", "executable", "bottle"))
+        and isinstance(p.get("game", ""), str)
+        and p.get("backend", "bottles") in ("bottles", "native")
         for p in data
     ):
         raise ValueError("Invalid trainer profile file")
