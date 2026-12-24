@@ -14,8 +14,8 @@ nix develop
 nix flake check
 ```
 
-For a local checkout, use `nix run .` and `nix develop`. The flake pins
-nixpkgs by revision. Bottles must be installed separately, either with
+For a local checkout, use `nix run .` and `nix develop`. The flake tracks
+nixpkgs `release-26.11`. Run `nix flake lock` in a checkout to record a revision. Bottles must be installed separately, either with
 `bottles-cli` on PATH or the Flatpak application
 `com.usebottles.bottles`.
 
