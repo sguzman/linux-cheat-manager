@@ -14,4 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
+      - name: Generate missing lock for bootstrap
+        run: |
+          nix flake lock
+          echo LOCK_BEGIN
+          cat flake.lock
+          echo LOCK_END
       - run: nix flake check --no-write-lock-file -L
