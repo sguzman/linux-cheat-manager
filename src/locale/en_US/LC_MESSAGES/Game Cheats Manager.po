@@ -1,0 +1,456 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Game Cheats Manager\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: en_US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Generator: Poedit 3.4.4\n"
+
+msgid "Dark"
+msgstr "Dark"
+
+msgid "Light"
+msgstr "Light"
+
+msgid "Official Site"
+msgstr "Official Site"
+
+msgid "GCM Server"
+msgstr "GCM Server"
+
+msgid "Search for installed"
+msgstr "Search for installed"
+
+msgid "Search to download"
+msgstr "Search to download"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "Import Trainers"
+msgstr "Import Trainers"
+
+msgid "Open Trainer Download Path"
+msgstr "Open Trainer Download Path"
+
+msgid "Add Paths to Whitelist"
+msgstr "Add Paths to Whitelist"
+
+msgid "About"
+msgstr "About"
+
+msgid "Data Update"
+msgstr "Data Update"
+
+msgid "Update Translation Data"
+msgstr "Update Translation Data"
+
+msgid "Update Trainer Search Data"
+msgstr "Update Trainer Search Data"
+
+msgid "Update Trainers"
+msgstr "Update Trainers"
+
+msgid "Trainer Management"
+msgstr "Trainer Management"
+
+msgid "Launch"
+msgstr "Launch"
+
+msgid "Delete"
+msgstr "Delete"
+
+msgid "Trainer download path:"
+msgstr "Trainer download path:"
+
+msgid "Failure"
+msgstr "Failure"
+
+msgid "Failed to update application."
+msgstr "Failed to update application."
+
+msgid "Update Available"
+msgstr "Update Available"
+
+msgid "New version found: {old_version} ➜ {new_version}"
+msgstr "New version found: {old_version} ➜ {new_version}"
+
+msgid "Would you like to update now?"
+msgstr "Would you like to update now?"
+
+msgid "Yes"
+msgstr "Yes"
+
+msgid "No"
+msgstr "No"
+
+msgid "Update Check Failed"
+msgstr "Update Check Failed"
+
+msgid "Failed to check for software update. You can navigate to `Options` ➜ `About` to check for updates manually."
+msgstr "Failed to check for software update. You can navigate to `Options` ➜ `About` to check for updates manually."
+
+msgid "Delete trainer"
+msgstr "Delete trainer"
+
+msgid "Are you sure you want to delete "
+msgstr "Are you sure you want to delete "
+
+msgid "Confirm"
+msgstr "Confirm"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Trainer is currently in use, please close any programs using the file and try again."
+msgstr "Trainer is currently in use, please close any programs using the file and try again."
+
+msgid "Change trainer download path"
+msgstr "Change trainer download path"
+
+msgid "Please choose a new path."
+msgstr "Please choose a new path."
+
+msgid "Failed to change trainer download path."
+msgstr "Failed to change trainer download path."
+
+msgid "Migrating existing trainers..."
+msgstr "Migrating existing trainers..."
+
+msgid "No path selected."
+msgstr "No path selected."
+
+msgid "Error migrating trainers: "
+msgstr "Error migrating trainers: "
+
+msgid "Migration complete!"
+msgstr "Migration complete!"
+
+msgid "Select trainers you want to import"
+msgstr "Select trainers you want to import"
+
+msgid "Failed to import trainer: "
+msgstr "Failed to import trainer: "
+
+msgid "Delete original trainers"
+msgstr "Delete original trainers"
+
+msgid "Do you want to delete the original trainer files?"
+msgstr "Do you want to delete the original trainer files?"
+
+msgid "Failed to delete original trainer: "
+msgstr "Failed to delete original trainer: "
+
+msgid "Administrator Access Required"
+msgstr "Administrator Access Required"
+
+msgid "To proceed with adding the trainer download paths to the Windows Defender whitelist, administrator rights are needed. A User Account Control (UAC) prompt will appear for permission."
+msgstr "To proceed with adding the trainer download paths to the Windows Defender whitelist, administrator rights are needed. A User Account Control (UAC) prompt will appear for permission."
+
+msgid "Would you like to continue?"
+msgstr "Would you like to continue?"
+
+msgid "Success"
+msgstr "Success"
+
+msgid "Successfully added paths to Windows Defender whitelist."
+msgstr "Successfully added paths to Windows Defender whitelist."
+
+msgid "Failed to add paths to Windows Defender whitelist."
+msgstr "Failed to add paths to Windows Defender whitelist."
+
+msgid "Failed to translate, please update translation data."
+msgstr "Failed to translate, please update translation data."
+
+msgid "Searching..."
+msgstr "Searching..."
+
+msgid "Translating search results..."
+msgstr "Translating search results..."
+
+msgid "No results found."
+msgstr "No results found."
+
+msgid "Translating keywords..."
+msgstr "Translating keywords..."
+
+msgid "Search from FLiNG success!"
+msgstr "Search from FLiNG success!"
+
+msgid "Search failed, please update trainer search data."
+msgstr "Search failed, please update trainer search data."
+
+msgid "Search from XiaoXing success!"
+msgstr "Search from XiaoXing success!"
+
+msgid "Checking for internet connection..."
+msgstr "Checking for internet connection..."
+
+msgid "No internet connection, download failed."
+msgstr "No internet connection, download failed."
+
+msgid "Attention"
+msgstr "Attention"
+
+msgid "Please check folder for anti-cheat requirements!"
+msgstr "Please check folder for anti-cheat requirements!"
+
+msgid "An error occurred when moving trainer: "
+msgstr "An error occurred when moving trainer: "
+
+msgid "Download success!"
+msgstr "Download success!"
+
+msgid "Updating "
+msgstr "Updating "
+
+msgid "Trainer already exists, aborted download."
+msgstr "Trainer already exists, aborted download."
+
+msgid "Downloading..."
+msgstr "Downloading..."
+
+msgid "Failed to find trainer download link."
+msgstr "Failed to find trainer download link."
+
+msgid "Failed to find trainer version."
+msgstr "Failed to find trainer version."
+
+msgid "Internet request failed."
+msgstr "Internet request failed."
+
+msgid "An error occurred while downloading trainer: "
+msgstr "An error occurred while downloading trainer: "
+
+msgid "Decompressing..."
+msgstr "Decompressing..."
+
+msgid "An error occurred while extracting downloaded trainer: "
+msgstr "An error occurred while extracting downloaded trainer: "
+
+msgid "Could not find the downloaded trainer file, please try turning your antivirus software off."
+msgstr "Could not find the downloaded trainer file, please try turning your antivirus software off."
+
+msgid "Removing trainer background music..."
+msgstr "Removing trainer background music..."
+
+msgid "Updating data from FLiNG"
+msgstr "Updating data from FLiNG"
+
+msgid "Update from FLiGN failed"
+msgstr "Update from FLiGN failed"
+
+msgid "Updating data from XiaoXing"
+msgstr "Updating data from XiaoXing"
+
+msgid "Update from XiaoXing failed"
+msgstr "Update from XiaoXing failed"
+
+msgid "Fetching trainer translations"
+msgstr "Fetching trainer translations"
+
+msgid "Fetch trainer translations failed"
+msgstr "Fetch trainer translations failed"
+
+msgid ""
+"WeMod is currently running,\n"
+"please close the application first"
+msgstr ""
+"WeMod is currently running,\n"
+"please close the application first"
+
+msgid "Failed to extract file:"
+msgstr "Failed to extract file:"
+
+msgid "Failed to patch file:"
+msgstr "Failed to patch file:"
+
+msgid "WeMod Pro activated"
+msgstr "WeMod Pro activated"
+
+msgid "Failed to activate WeMod Pro"
+msgstr "Failed to activate WeMod Pro"
+
+msgid "WeMod Pro disabled"
+msgstr "WeMod Pro disabled"
+
+msgid "WeMod auto update disabled"
+msgstr "WeMod auto update disabled"
+
+msgid "WeMod auto update enabled"
+msgstr "WeMod auto update enabled"
+
+msgid ""
+"Failed to enable WeMod auto update,\n"
+"please try reinstalling WeMod"
+msgstr ""
+"Failed to enable WeMod auto update,\n"
+"please try reinstalling WeMod"
+
+msgid "Failed to process WeMod update file:"
+msgstr "Failed to process WeMod update file:"
+
+msgid "Deleted WeMod version: "
+msgstr "Deleted WeMod version: "
+
+msgid "Failed to delete WeMod version: "
+msgstr "Failed to delete WeMod version: "
+
+msgid "Checking for trainer updates"
+msgstr "Checking for trainer updates"
+
+msgid "Check trainer updates failed"
+msgstr "Check trainer updates failed"
+
+msgid "Warning"
+msgstr "Warning"
+
+msgid ""
+"This software is open source and provided free of charge.\n"
+"Resale is strictly prohibited, and developers reserve the right to pursue legal responsibility against the violators.\n"
+"If you have paid for this software unofficially, please report the seller immediately.\n"
+"Below are official links."
+msgstr ""
+"This software is open source and provided free of charge.\n"
+"Resale is strictly prohibited, and developers reserve the right to pursue legal responsibility against the violators.\n"
+"If you have paid for this software unofficially, please report the seller immediately.\n"
+"Below are official links."
+
+msgid "Bilibili author homepage:"
+msgstr "Bilibili author homepage:"
+
+msgid "Don't show again"
+msgstr "Don't show again"
+
+msgid "Theme:"
+msgstr "Theme:"
+
+msgid "Language:"
+msgstr "Language:"
+
+msgid "Launch app on system startup"
+msgstr "Launch app on system startup"
+
+msgid "Check for software update at startup"
+msgstr "Check for software update at startup"
+
+msgid "Always show search results in English"
+msgstr "Always show search results in English"
+
+msgid "Update trainer translations automatically"
+msgstr "Update trainer translations automatically"
+
+msgid "Apply"
+msgstr "Apply"
+
+msgid "Do you want to restart the application now to apply theme or language settings?"
+msgstr "Do you want to restart the application now to apply theme or language settings?"
+
+msgid "Settings saved."
+msgstr "Settings saved."
+
+msgid "Current version: "
+msgstr "Current version: "
+
+msgid "Newest version: "
+msgstr "Newest version: "
+
+msgid "Loading..."
+msgstr "Loading..."
+
+msgid "Update Now"
+msgstr "Update Now"
+
+msgid "Failed to load"
+msgstr "Failed to load"
+
+msgid "FLiNG"
+msgstr "FLiNG"
+
+msgid "XiaoXing"
+msgstr "XiaoXing"
+
+msgid "Official Website: "
+msgstr "Official Website: "
+
+msgid "Download Server:"
+msgstr "Download Server:"
+
+msgid "Remove trainer background music"
+msgstr "Remove trainer background music"
+
+msgid "Update FLiNG data automatically"
+msgstr "Update FLiNG data automatically"
+
+msgid "Update FLiNG trainers automatically"
+msgstr "Update FLiNG trainers automatically"
+
+msgid "Enable search for XiaoXing trainers"
+msgstr "Enable search for XiaoXing trainers"
+
+msgid "Update XiaoXing data automatically"
+msgstr "Update XiaoXing data automatically"
+
+msgid "Update XiaoXing trainers automatically"
+msgstr "Update XiaoXing trainers automatically"
+
+msgid "WeMod installation path:"
+msgstr "WeMod installation path:"
+
+msgid "Reset to default"
+msgstr "Reset to default"
+
+msgid "Installed WeMod Versions:"
+msgstr "Installed WeMod Versions:"
+
+msgid "Activate WeMod Pro"
+msgstr "Activate WeMod Pro"
+
+msgid "Disable WeMod Auto Update"
+msgstr "Disable WeMod Auto Update"
+
+msgid "Delete All Other WeMod Versions"
+msgstr "Delete All Other WeMod Versions"
+
+msgid "Cheat Engine installation path:"
+msgstr "Cheat Engine installation path:"
+
+msgid "Add Simplified Chinese"
+msgstr "Add Simplified Chinese"
+
+msgid "Select WeMod installation path"
+msgstr "Select WeMod installation path"
+
+msgid "Select Cheat Engine installation path"
+msgstr "Select Cheat Engine installation path"
+
+msgid "Cheat Engine is installed"
+msgstr "Cheat Engine is installed"
+
+msgid "Cheat Engine not installed"
+msgstr "Cheat Engine not installed"
+
+msgid "WeMod not installed"
+msgstr "WeMod not installed"
+
+msgid "To proceed with adding translation files, administrator rights are needed. A User Account Control (UAC) prompt will appear for permission."
+msgstr "To proceed with adding translation files, administrator rights are needed. A User Account Control (UAC) prompt will appear for permission."
+
+msgid "Successfully added translation files"
+msgstr "Successfully added translation files"
+
+msgid "Failed to add translation files"
+msgstr "Failed to add translation files"

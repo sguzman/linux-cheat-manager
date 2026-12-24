@@ -1,9 +1,21 @@
-# Ignore build outputs from performing a nix-build or `nix build` command
+__pycache__
+secret_config.py
+.venv
+.vscode
+.DS_Store
+*.mo
+dist
+compile.ps1
+utility.py
+ResourceHacker.ini
+elevate.manifest
+
+# Nix outputs
 result
 result-*
-
-# Ignore automatically generated direnv output
 .direnv
-
-# Ignore NixOS interactive test driver history
 **/.nixos-test-history
+# Python build artifacts
+build/
+*.egg-info/
+.pytest_cache/

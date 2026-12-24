@@ -1,0 +1,48 @@
+{
+  description = "Linux Cheat Manager with Bottles integration";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/b6018f87da91d19d0ab4cf979885689b469cdd41";
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forSystems = nixpkgs.lib.genAttrs systems;
+    in {
+      packages = forSystems (system:
+        let pkgs = import nixpkgs { inherit system; };
+        in {
+          default = pkgs.python3Packages.buildPythonApplication {
+            pname = "linux-cheat-manager";
+            version = "0.1.0";
+            pyproject = true;
+            src = self;
+            build-system = [ pkgs.python3Packages.setuptools ];
+            dependencies = with pkgs.python3Packages; [ pyqt6 requests beautifulsoup4 ];
+            nativeBuildInputs = [ pkgs.qt6.wrapQtAppsHook ];
+            dontWrapQtApps = true;
+            makeWrapperArgs = [
+              "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
+              "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}"
+            ];
+            nativeCheckInputs = [ pkgs.python3Packages.pytest ];
+            checkPhase = ''
+              runHook preCheck
+              python -m pytest tests
+              runHook postCheck
+            '';
+          };
+        });
+      devShells = forSystems (system:
+        let pkgs = import nixpkgs { inherit system; };
+        in {
+          default = pkgs.mkShell {
+            packages = [
+              (pkgs.python3.withPackages (ps: with ps; [ pyqt6 requests beautifulsoup4 pytest setuptools ]))
+              pkgs.ruff
+            ];
+            QT_PLUGIN_PATH = "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}:${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}";
+          };
+        });
+      checks = forSystems (system: { package = self.packages.${system}.default; });
+    };
+}
