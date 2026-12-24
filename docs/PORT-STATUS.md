@@ -3,16 +3,19 @@
 | Feature | State |
 | --- | --- |
 | Bottles native and Flatpak discovery | Implemented |
-| Associate a trainer with a Bottles program | Implemented |
-| Launch a saved game or trainer separately | Implemented |
-| Edit and remove profiles | Implemented |
-| Launch Linux-native trainer executables | Implemented |
-| MrAntiFun and FLiNG source search | Implemented; source sites may change |
-| Automatic trainer downloads and updates | Pending |
-| XiaoXing provider | Pending |
-| WeMod and Cheat Engine adaptation | Pending |
-| Original settings, themes and translations | Pending |
-| Real game and trainer attachment | Requires testing on a Bottles installation |
+| Associate and launch a Bottles game and trainer | Implemented |
+| Edit, remove and persist profiles | Implemented |
+| Linux-native trainer launch | Implemented |
+| MrAntiFun, FLiNG and XiaoXing source search | Implemented |
+| FLiNG download and version selection | Implemented for accessible official ZIP/EXE links |
+| FLiNG update checks | Manual and opt-in automatic checks of the first listed release |
+| Other providers' direct downloads | Browser import; external hosts and authentication vary |
+| WeMod and Cheat Engine | Launch installed programs through Bottles |
+| Cheat Engine tables | Open a selected local table with a confirmed Windows path |
+| Themes and localization | System/light/dark; English and Chinese UI labels |
+| Nix packaging | Flake and CI checks |
+| Live game attachment | Unverified on a real game installation |
 
-The original Windows UI is retained in `src/`. Windows-specific integrations
-need individual compatibility and licensing review before porting.
+The original Windows UI remains in `src/`. Windows-specific customization of
+third-party licenses and binaries is outside the Linux frontend. External
+program compatibility depends on the bottle and installed tool versions.

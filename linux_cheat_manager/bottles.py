@@ -48,11 +48,14 @@ class Bottles:
             raise BottlesError("Unexpected Bottles program list format")
         return sorted({p["name"] for p in data if p["name"] and not p.get("removed")})
 
-    def launch_program(self, bottle, program):
+    def launch_program(self, bottle, program, arguments=()):
         if not bottle or not program:
             raise BottlesError("Select a bottle and a program first.")
         try:
-            return subprocess.Popen(self.command + ["run", "-b", bottle, "-p", program])
+            command = self.command + ["run", "-b", bottle, "-p", program]
+            if arguments:
+                command += ["--", *arguments]
+            return subprocess.Popen(command)
         except OSError as exc:
             raise BottlesError(f"Could not launch Bottles: {exc}") from exc
 

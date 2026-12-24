@@ -51,3 +51,11 @@ def test_invalid_program_list():
         run.return_value.stdout = '{"unexpected": true}'
         with pytest.raises(BottlesError):
             Bottles("native").programs("Bottle")
+
+
+def test_launch_table_argument_is_one_argument():
+    with patch("subprocess.Popen") as popen:
+        Bottles("native").launch_program("Game", "Cheat Engine", [r"Z:\games\table.CT"])
+    assert popen.call_args.args[0] == [
+        "bottles-cli", "run", "-b", "Game", "-p", "Cheat Engine", "--", r"Z:\games\table.CT"
+    ]

@@ -3,9 +3,9 @@ from pathlib import Path
 import sys
 import webbrowser
 
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
+    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
     QDialogButtonBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
     QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
@@ -13,6 +13,9 @@ from PyQt6.QtWidgets import (
 from .bottles import Bottles, BottlesError
 from .library import load_profiles, profile_path, save_profiles
 from .native import launch_native
+from . import downloads
+from .i18n import set_language, tr
+from .settings import apply_theme, load_settings, save_settings, settings_path
 
 
 class SearchWorker(QObject):
@@ -30,6 +33,9 @@ class SearchWorker(QObject):
             if self.provider == "FLiNG":
                 from cheater.providers.fling import FlingProvider
                 results = FlingProvider().search(self.query)
+            elif self.provider == "XiaoXing":
+                from cheater.providers.xiaoxing import XiaoXingProvider
+                results = XiaoXingProvider().search(self.query)
             else:
                 from cheater.search import search_all
                 results = search_all(self.query)
@@ -56,10 +62,56 @@ class ProgramsThread(QThread):
             self.error.emit(str(exc))
 
 
+class TaskThread(QThread):
+    result = pyqtSignal(object)
+    error = pyqtSignal(str)
+
+    def __init__(self, function, parent=None):
+        super().__init__(parent)
+        self.function = function
+
+    def run(self):
+        try:
+            self.result.emit(self.function())
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, settings, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Settings"))
+        layout = QFormLayout(self)
+        self.fields = {}
+        for key, label, options in (
+            ("theme", "Theme", ["system", "light", "dark"]),
+            ("language", "Language", ["en", "zh_CN", "zh_TW"]),
+            ("bottles_mode", "Bottles backend", ["auto", "native", "flatpak"]),
+            ("wemod_program", "WeMod program", None),
+            ("cheat_engine_program", "Cheat Engine program", None),
+        ):
+            if options:
+                widget = QComboBox()
+                widget.addItems(options)
+                widget.setCurrentText(settings[key])
+            else:
+                widget = QLineEdit(settings[key])
+            self.fields[key] = widget
+            layout.addRow(tr(label), widget)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addRow(buttons)
+
+    def values(self):
+        return {key: widget.currentText() if isinstance(widget, QComboBox) else widget.text().strip()
+                for key, widget in self.fields.items()}
+
+
 class ProfileDialog(QDialog):
     def __init__(self, profile, bottles, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Edit trainer profile")
+        self.setWindowTitle(tr("Edit trainer profile"))
         layout = QFormLayout(self)
         self.name = QLineEdit(profile["name"])
         self.backend = QComboBox()
@@ -71,10 +123,14 @@ class ProfileDialog(QDialog):
         self.bottle.addItems(sorted(set(bottles + [profile["bottle"]])))
         self.bottle.setCurrentText(profile["bottle"])
         self.game = QLineEdit(profile.get("game", ""))
-        self.game.setPlaceholderText("Optional Bottles program name")
+        self.game.setPlaceholderText(tr("Optional Bottles program name"))
         for label, widget in (("Name", self.name), ("Trainer type", self.backend), ("Trainer path", self.executable),
                               ("Bottle", self.bottle), ("Game program", self.game)):
-            layout.addRow(label, widget)
+            layout.addRow(tr(label), widget)
+        self.auto_update = QCheckBox(tr("Auto-update latest FLiNG version"))
+        self.auto_update.setChecked(profile.get("auto_update", False))
+        self.auto_update.setEnabled(bool(profile.get("latest") and profile.get("source_page")))
+        layout.addRow(self.auto_update)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -85,20 +141,26 @@ class ProfileDialog(QDialog):
         if self.backend.currentText() == "bottles":
             required.append(self.bottle.currentText().strip())
         if not all(required):
-            QMessageBox.warning(self, "Missing fields", "Name and path are required, plus a bottle for Windows trainers.")
+            QMessageBox.warning(self, tr("Missing fields"), tr("Name and path are required, plus a bottle for Windows trainers."))
             return
         super().accept()
 
     def profile(self):
         return {"name": self.name.text().strip(), "executable": self.executable.text().strip(),
                 "bottle": self.bottle.currentText().strip(), "game": self.game.text().strip(),
-                "backend": self.backend.currentText()}
+                "backend": self.backend.currentText(), "auto_update": self.auto_update.isChecked()}
 
 
 class ManagerWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, settings=None):
         super().__init__()
-        self.setWindowTitle("Linux Cheat Manager")
+        self.settings = settings or load_settings(settings_path())
+        self.task_thread = None
+        self.task_result = None
+        self.task_error = None
+        self.task_callback = None
+        self.task_quiet = False
+        self.setWindowTitle(tr("Linux Cheat Manager"))
         self.resize(760, 480)
         self.path = profile_path()
         self.profiles = []
@@ -110,7 +172,7 @@ class ManagerWindow(QMainWindow):
         try:
             self.profiles = load_profiles(self.path)
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, "Profile error", f"{exc}\nThe existing file will not be overwritten.")
+            QMessageBox.warning(self, tr("Profile error"), f"{exc}\nThe existing file will not be overwritten.")
             self.path = None
 
         central = QWidget()
@@ -118,55 +180,259 @@ class ManagerWindow(QMainWindow):
         layout = QVBoxLayout(central)
         row = QHBoxLayout()
         layout.addLayout(row)
-        row.addWidget(QLabel("Bottles backend"))
+        row.addWidget(QLabel(tr("Bottles backend")))
         self.mode = QComboBox()
         self.mode.addItems(["auto", "native", "flatpak"])
+        self.mode.setCurrentText(self.settings["bottles_mode"])
         row.addWidget(self.mode)
-        self.refresh_button = QPushButton("Refresh bottles")
+        self.refresh_button = QPushButton(tr("Refresh bottles"))
         self.refresh_button.clicked.connect(self.refresh)
         row.addWidget(self.refresh_button)
-        row.addWidget(QLabel("Bottle"))
+        row.addWidget(QLabel(tr("Bottle")))
         self.bottle = QComboBox()
         row.addWidget(self.bottle)
+        settings_button = QPushButton(tr("Settings"))
+        settings_button.clicked.connect(self.open_settings)
+        row.addWidget(settings_button)
         self.mode.currentTextChanged.connect(self.refresh)
         self.bottle.currentTextChanged.connect(self.clear_game)
         game_row = QHBoxLayout()
         layout.addLayout(game_row)
-        self.game_label = QLabel("Game: none selected")
+        self.game_label = QLabel(tr("Game: none selected"))
         game_row.addWidget(self.game_label)
-        self.choose_game_button = QPushButton("Choose Bottles program")
+        self.choose_game_button = QPushButton(tr("Choose Bottles program"))
         self.choose_game_button.clicked.connect(self.choose_game)
         game_row.addWidget(self.choose_game_button)
 
-        layout.addWidget(QLabel("Trainer profiles"))
+        layout.addWidget(QLabel(tr("Trainer profiles")))
         self.trainers = QListWidget()
         layout.addWidget(self.trainers)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         for label, action in (("Add trainer", self.add), ("Add native", self.add_native), ("Edit", self.edit), ("Launch trainer", self.launch), ("Launch game", self.launch_game), ("Remove profile", self.remove)):
-            button = QPushButton(label)
+            button = QPushButton(tr(label))
             button.clicked.connect(action)
             buttons.addWidget(button)
         self.trainers.itemActivated.connect(lambda _: self.launch())
-        layout.addWidget(QLabel("Trainer source search"))
+        tools = QHBoxLayout()
+        layout.addLayout(tools)
+        for label, action in (("Check update", self.check_update), ("Launch WeMod", lambda: self.launch_tool("wemod_program")),
+                              ("Launch Cheat Engine", lambda: self.launch_tool("cheat_engine_program")),
+                              ("Open Cheat Engine table", self.open_table)):
+            button = QPushButton(tr(label))
+            button.clicked.connect(action)
+            tools.addWidget(button)
+        layout.addWidget(QLabel(tr("Trainer source search")))
         search = QHBoxLayout()
         layout.addLayout(search)
         self.provider = QComboBox()
-        self.provider.addItems(["MrAntiFun", "FLiNG"])
+        self.provider.addItems(["MrAntiFun", "FLiNG", "XiaoXing"])
         search.addWidget(self.provider)
         self.query = QLineEdit()
-        self.query.setPlaceholderText("Game title")
+        self.query.setPlaceholderText(tr("Game title"))
         self.query.returnPressed.connect(self.search)
         search.addWidget(self.query)
-        self.search_button = QPushButton("Search")
+        self.search_button = QPushButton(tr("Search"))
         self.search_button.clicked.connect(self.search)
         search.addWidget(self.search_button)
         self.results = QListWidget()
         self.results.itemActivated.connect(self.open_result)
         layout.addWidget(self.results)
-        self.statusBar().showMessage("Double-click a search result to open its source page.")
+        self.download_button = QPushButton(tr("Download"))
+        self.download_button.clicked.connect(self.download_selected)
+        layout.addWidget(self.download_button)
+        self.statusBar().showMessage(tr("Double-click a search result to open its source page."))
         self.render()
         self.refresh()
+        self.update_timer = QTimer(self)
+        self.update_timer.timeout.connect(self.auto_update)
+        self.update_timer.start(24 * 60 * 60 * 1000)
+        QTimer.singleShot(3000, self.auto_update)
+
+    def open_settings(self):
+        dialog = SettingsDialog(self.settings, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            values = dialog.values()
+            if not values["wemod_program"] or not values["cheat_engine_program"]:
+                QMessageBox.warning(self, "Settings", tr("Program names cannot be empty."))
+                return
+            try:
+                save_settings(settings_path(), values)
+            except OSError as exc:
+                QMessageBox.warning(self, "Settings", str(exc))
+                return
+            self.settings = values
+            self.mode.setCurrentText(values["bottles_mode"])
+            QMessageBox.information(self, "Settings", tr("Restart the manager to apply theme and language changes."))
+
+    def launch_tool(self, key):
+        try:
+            backend = self.bottles or Bottles(self.mode.currentText())
+            backend.launch_program(self.bottle.currentText(), self.settings[key])
+            self.statusBar().showMessage(f"Launch requested: {self.settings[key]}")
+        except BottlesError as exc:
+            QMessageBox.warning(self, tr("Launch failed"), str(exc))
+
+    def open_table(self):
+        bottle = self.bottle.currentText()
+        if not bottle:
+            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, tr("Select Cheat Engine table"), str(Path.home()),
+                                                  "Cheat Engine tables (*.CT *.ct)")
+        if not filename:
+            return
+        # Wine's usual Z: mapping is editable because bottle mappings can differ.
+        suggested = "Z:" + filename.replace("/", "\\")
+        windows_path, ok = QInputDialog.getText(
+            self, tr("Windows table path"), tr("Confirm the table path as seen inside the bottle."), text=suggested
+        )
+        if not ok or not windows_path.strip():
+            return
+        try:
+            backend = self.bottles or Bottles(self.mode.currentText())
+            backend.launch_program(bottle, self.settings["cheat_engine_program"], [windows_path.strip()])
+            self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
+        except BottlesError as exc:
+            QMessageBox.warning(self, tr("Launch failed"), str(exc))
+
+    def start_task(self, function, callback, quiet=False):
+        if self.task_thread:
+            self.statusBar().showMessage(tr("Another download or update is running."))
+            return
+        self.task_result = None
+        self.task_error = None
+        self.task_callback = callback
+        self.task_quiet = quiet
+        self.task_thread = TaskThread(function, self)
+        self.task_thread.result.connect(self.task_received)
+        self.task_thread.error.connect(self.task_failed)
+        self.task_thread.finished.connect(self.task_finished)
+        self.task_thread.start()
+
+    def task_received(self, result):
+        self.task_result = result
+
+    def task_failed(self, error):
+        self.task_error = error
+
+    def task_finished(self):
+        callback, result, error, quiet = self.task_callback, self.task_result, self.task_error, self.task_quiet
+        self.task_thread.deleteLater()
+        self.task_thread = None
+        if error:
+            self.statusBar().showMessage(error)
+            if not quiet:
+                QMessageBox.warning(self, tr("Request failed"), error)
+        elif callback:
+            callback(result)
+
+    def auto_update(self):
+        profiles = self.profiles.copy()
+        if not self.task_thread and any(p.get("auto_update") and p.get("latest") for p in profiles):
+            self.start_task(lambda: downloads.update_latest(profiles), self.apply_auto_updates, quiet=True)
+
+    def apply_auto_updates(self, result):
+        changes, errors = result
+        profiles = self.profiles.copy()
+        count = 0
+        for index, old, updated in changes:
+            if index < len(profiles) and profiles[index] == old:
+                profiles[index] = updated
+                count += 1
+        if count:
+            self.persist(profiles)
+        if count or errors:
+            self.statusBar().showMessage(f"Updated {count} profiles. " + "; ".join(errors))
+
+    def download_selected(self):
+        item = self.results.currentItem()
+        bottle = self.bottle.currentText()
+        if not item or item.data(257) != "FLiNG":
+            QMessageBox.information(self, "Download", tr("Select a FLiNG search result first."))
+            return
+        if not bottle:
+            QMessageBox.warning(self, tr("Bottle required"), tr("Select the game's bottle first."))
+            return
+        page, title = item.data(256), item.data(258)
+        self.statusBar().showMessage(tr("Loading FLiNG releases…"))
+        self.start_task(lambda: downloads.versions(page),
+                        lambda releases: self.select_release(page, title, bottle, releases))
+
+    def select_release(self, page, title, bottle, releases):
+        if not releases:
+            QMessageBox.information(self, "Download", tr("No supported FLiNG download links found."))
+            return
+        labels = [f"{i + 1}. {label}" for i, (label, _) in enumerate(releases)]
+        choice, ok = QInputDialog.getItem(self, tr("Select release"), tr("Trainer version"), labels, editable=False)
+        if not ok:
+            return
+        index = labels.index(choice)
+        url = releases[index][1]
+        password, ok = QInputDialog.getText(self, tr("Archive password"), tr("Optional ZIP password"), QLineEdit.EchoMode.Password)
+        if not ok:
+            return
+        self.statusBar().showMessage(tr("Downloading trainer…"))
+        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None),
+                        lambda files: self.add_downloaded(files, page, url, title, bottle, index == 0))
+
+    def choose_executable(self, files):
+        if len(files) == 1:
+            return files[0]
+        choices = [str(p) for p in files]
+        choice, ok = QInputDialog.getItem(self, tr("Select executable"), tr("Trainer file"), choices, editable=False)
+        return Path(choice) if ok else None
+
+    def add_downloaded(self, files, page, url, title, bottle, latest):
+        executable = self.choose_executable(files)
+        if not executable:
+            return
+        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": "",
+                   "source_page": page, "source_url": url, "latest": latest, "auto_update": False}
+        if self.selected_game and self.selected_game[0] == bottle:
+            profile["game"] = self.selected_game[1]
+        if self.persist(self.profiles + [profile]):
+            self.statusBar().showMessage(tr("Downloaded and saved trainer profile."))
+
+    def check_update(self):
+        row = self.trainers.currentRow()
+        if row < 0:
+            return
+        profile = self.profiles[row].copy()
+        if not profile.get("source_page"):
+            QMessageBox.information(self, "Check update", tr("This profile has no FLiNG source page."))
+            return
+        self.start_task(lambda: downloads.versions(profile["source_page"]),
+                        lambda releases: self.select_update(profile, releases))
+
+    def select_update(self, profile, releases):
+        if not releases:
+            QMessageBox.information(self, "Check update", tr("No releases found."))
+            return
+        labels = [f"{i + 1}. {label}" for i, (label, _) in enumerate(releases)]
+        choice, ok = QInputDialog.getItem(self, tr("Select release"), tr("Trainer version"), labels, editable=False)
+        if not ok:
+            return
+        index = labels.index(choice)
+        url = releases[index][1]
+        if url == profile.get("source_url"):
+            self.statusBar().showMessage(tr("This release is already installed."))
+            return
+        password, ok = QInputDialog.getText(self, tr("Archive password"), tr("Optional ZIP password"), QLineEdit.EchoMode.Password)
+        if not ok:
+            return
+        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None),
+                        lambda files: self.replace_downloaded(profile, files, url, index == 0))
+
+    def replace_downloaded(self, profile, files, url, latest):
+        executable = self.choose_executable(files)
+        if not executable or profile not in self.profiles:
+            return
+        profiles = self.profiles.copy()
+        profiles[profiles.index(profile)] = dict(profile, executable=str(executable), source_url=url,
+                                                  latest=latest, auto_update=profile.get("auto_update", False) and latest)
+        if self.persist(profiles):
+            self.statusBar().showMessage(tr("Profile updated. Previous files remain in the library."))
 
     def refresh(self):
         self.bottles = None
@@ -177,7 +443,7 @@ class ManagerWindow(QMainWindow):
             names = backend.bottles()
             self.bottles = backend
             self.bottle.addItems(names)
-            self.statusBar().showMessage(f"Found {len(names)} bottles.")
+            self.statusBar().showMessage(tr("Found {count} bottles.").format(count=len(names)))
         except BottlesError as exc:
             self.statusBar().showMessage(str(exc))
 
@@ -188,7 +454,7 @@ class ManagerWindow(QMainWindow):
     def choose_game(self):
         bottle = self.bottle.currentText()
         if not self.bottles or not bottle or self.programs_thread:
-            self.statusBar().showMessage("Select a bottle first.")
+            self.statusBar().showMessage(tr("Select a bottle first."))
             return
         self.choose_game_button.setEnabled(False)
         self.programs_thread = ProgramsThread(self.bottles, bottle, self)
@@ -196,19 +462,19 @@ class ManagerWindow(QMainWindow):
         self.programs_thread.error.connect(lambda message: self.statusBar().showMessage(message))
         self.programs_thread.finished.connect(self.programs_finished)
         self.programs_thread.start()
-        self.statusBar().showMessage("Loading Bottles programs…")
+        self.statusBar().showMessage(tr("Loading Bottles programs…"))
 
     def select_game(self, bottle, programs):
         if bottle != self.bottle.currentText():
             return
         if not programs:
-            self.statusBar().showMessage("No saved programs in this bottle. Add the game in Bottles first.")
+            self.statusBar().showMessage(tr("No saved programs in this bottle. Add the game in Bottles first."))
             return
-        game, ok = QInputDialog.getItem(self, "Select game", "Bottles program", programs, editable=False)
+        game, ok = QInputDialog.getItem(self, tr("Select game"), tr("Bottles program"), programs, editable=False)
         if ok and game:
             self.selected_game = (bottle, game)
-            self.game_label.setText(f"Game: {game}")
-            self.statusBar().showMessage("Game selected. New trainer profiles will remember it.")
+            self.game_label.setText(tr("Game: ") + game)
+            self.statusBar().showMessage(tr("Game selected. New trainer profiles will remember it."))
 
     def programs_finished(self):
         self.programs_thread.deleteLater()
@@ -223,12 +489,12 @@ class ManagerWindow(QMainWindow):
 
     def persist(self, profiles):
         if self.path is None:
-            QMessageBox.warning(self, "Profile error", "Resolve the existing profile file before saving.")
+            QMessageBox.warning(self, tr("Profile error"), "Resolve the existing profile file before saving.")
             return False
         try:
             save_profiles(self.path, profiles)
         except OSError as exc:
-            QMessageBox.warning(self, "Save failed", str(exc))
+            QMessageBox.warning(self, tr("Save failed"), str(exc))
             return False
         self.profiles = profiles
         self.render()
@@ -237,21 +503,21 @@ class ManagerWindow(QMainWindow):
     def add(self):
         bottle = self.bottle.currentText()
         if not bottle:
-            QMessageBox.warning(self, "Bottle required", "Refresh and select the game's bottle first.")
+            QMessageBox.warning(self, tr("Bottle required"), "Refresh and select the game's bottle first.")
             return
-        filename, _ = QFileDialog.getOpenFileName(self, "Select Windows trainer", str(Path.home()), "Executables (*.exe);;All files (*)")
+        filename, _ = QFileDialog.getOpenFileName(self, tr("Select Windows trainer"), str(Path.home()), "Executables (*.exe);;All files (*)")
         if not filename:
             return
-        name, ok = QInputDialog.getText(self, "Trainer name", "Name", text=Path(filename).stem)
+        name, ok = QInputDialog.getText(self, tr("Trainer name"), "Name", text=Path(filename).stem)
         if ok and name.strip():
             game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
             self.persist(self.profiles + [{"name": name.strip(), "executable": filename, "bottle": bottle, "game": game}])
 
     def add_native(self):
-        filename, _ = QFileDialog.getOpenFileName(self, "Select Linux trainer", str(Path.home()))
+        filename, _ = QFileDialog.getOpenFileName(self, tr("Select Linux trainer"), str(Path.home()))
         if not filename:
             return
-        name, ok = QInputDialog.getText(self, "Trainer name", "Name", text=Path(filename).name)
+        name, ok = QInputDialog.getText(self, tr("Trainer name"), "Name", text=Path(filename).name)
         if ok and name.strip():
             bottle = self.bottle.currentText()
             game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
@@ -265,7 +531,10 @@ class ManagerWindow(QMainWindow):
         dialog = ProfileDialog(self.profiles[row], [self.bottle.itemText(i) for i in range(self.bottle.count())], self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             profiles = self.profiles.copy()
-            profiles[row] = dialog.profile()
+            profiles[row] = dict(self.profiles[row], **dialog.profile())
+            if any(profiles[row].get(key) != self.profiles[row].get(key) for key in ("executable", "backend")):
+                for key in ("source_page", "source_url", "latest", "auto_update"):
+                    profiles[row].pop(key, None)
             self.persist(profiles)
 
     def launch_game(self):
@@ -274,14 +543,14 @@ class ManagerWindow(QMainWindow):
             return
         profile = self.profiles[row]
         if not profile.get("game"):
-            QMessageBox.information(self, "Game required", "Edit the profile and enter its Bottles program name.")
+            QMessageBox.information(self, tr("Game required"), tr("Edit the profile and enter its Bottles program name."))
             return
         try:
             backend = self.bottles or Bottles(self.mode.currentText())
             backend.launch_program(profile["bottle"], profile["game"])
-            self.statusBar().showMessage("Game launch requested through Bottles.")
+            self.statusBar().showMessage(tr("Game launch requested through Bottles."))
         except BottlesError as exc:
-            QMessageBox.warning(self, "Launch failed", str(exc))
+            QMessageBox.warning(self, tr("Launch failed"), str(exc))
 
     def launch(self):
         row = self.trainers.currentRow()
@@ -289,18 +558,18 @@ class ManagerWindow(QMainWindow):
             return
         profile = self.profiles[row]
         if profile.get("backend", "bottles") == "bottles" and not Path(profile["executable"]).is_file():
-            QMessageBox.warning(self, "Missing trainer", profile["executable"])
+            QMessageBox.warning(self, tr("Missing trainer"), profile["executable"])
             return
         try:
             if profile.get("backend", "bottles") == "native":
                 launch_native(profile["executable"])
-                self.statusBar().showMessage("Native trainer launch requested.")
+                self.statusBar().showMessage(tr("Native trainer launch requested."))
                 return
             backend = self.bottles or Bottles(self.mode.currentText())
             backend.launch(profile["bottle"], profile["executable"])
-            self.statusBar().showMessage("Launch requested through Bottles; check Bottles for errors.")
+            self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
         except (BottlesError, ValueError) as exc:
-            QMessageBox.warning(self, "Launch failed", str(exc))
+            QMessageBox.warning(self, tr("Launch failed"), str(exc))
 
     def remove(self):
         row = self.trainers.currentRow()
@@ -329,6 +598,8 @@ class ManagerWindow(QMainWindow):
         for result in results:
             item = QListWidgetItem(f"{result.title} — {result.provider}")
             item.setData(256, result.url)
+            item.setData(257, result.provider)
+            item.setData(258, result.title)
             self.results.addItem(item)
         self.statusBar().showMessage(f"{len(results)} results. Double-click to open source.")
 
@@ -343,12 +614,12 @@ class ManagerWindow(QMainWindow):
         from urllib.parse import urlparse
         if isinstance(url, str):
             parsed = urlparse(url)
-            if parsed.scheme == "https" and parsed.hostname in ("mrantifun.net", "flingtrainer.com", "www.flingtrainer.com"):
+            if parsed.scheme == "https" and parsed.hostname in ("mrantifun.net", "flingtrainer.com", "www.flingtrainer.com", "www.xiaoxingjie.com", "xiaoxingjie.com"):
                 webbrowser.open(url)
 
     def closeEvent(self, event):
-        if (self.search_thread and self.search_thread.isRunning()) or (self.programs_thread and self.programs_thread.isRunning()):
-            self.statusBar().showMessage("Wait for the current Bottles or search request to finish before closing.")
+        if self.task_thread or (self.search_thread and self.search_thread.isRunning()) or (self.programs_thread and self.programs_thread.isRunning()):
+            self.statusBar().showMessage(tr("Wait for the current Bottles or search request to finish before closing."))
             event.ignore()
             return
         super().closeEvent(event)
@@ -356,6 +627,13 @@ class ManagerWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    window = ManagerWindow()
+    try:
+        settings = load_settings(settings_path())
+    except (ValueError, OSError) as exc:
+        QMessageBox.warning(None, "Settings", f"Could not read settings: {exc}")
+        settings = load_settings(Path("/nonexistent-linux-cheat-manager-settings"))
+    set_language(settings["language"])
+    apply_theme(app, settings["theme"])
+    window = ManagerWindow(settings)
     window.show()
     return app.exec()

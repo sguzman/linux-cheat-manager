@@ -39,9 +39,38 @@ Windows trainers vary in Wine compatibility and may require the game and
 trainer to share a process environment. A successful CLI invocation does not
 verify trainer attachment or game compatibility. Only use trainers you trust.
 
-Select MrAntiFun or FLiNG in trainer source search. Double-click a result
-to open its source page in your browser. The FLiNG index is cached for 24 hours.
-Search does not download or execute results automatically. Profiles are stored under
+Select MrAntiFun, FLiNG or XiaoXing in trainer source search. Double-click a
+result to open its source page. FLiNG search caches its index for 24 hours.
+Select a FLiNG result and click **Download** to choose a release and save it
+to the private trainer library under `$XDG_DATA_HOME/linux-cheat-manager/trainers`
+(default `~/.local/share/linux-cheat-manager/trainers`). The manager validates
+archive paths and size, keeps previous downloads, and never executes a download
+automatically. If the site denies access, use its page in your browser and
+import the trusted executable.
+
+**Check update** lets you select another FLiNG release for a saved profile.
+For a profile downloaded from the first listed release, **Edit** offers an
+opt-in automatic update check on startup and every 24 hours. It follows the
+first release on the source page and retains old files. Game-version
+compatibility still needs your judgment. Encrypted ZIPs can require a password;
+automatic updates cannot supply one.
+
+## External tools
+
+Install WeMod or Cheat Engine in the game’s bottle and add them to the Bottles
+program list. Set their exact program names in **Settings**, select the bottle,
+and use the launch buttons. **Open Cheat Engine table** accepts a local table
+and asks you to confirm its Windows path inside the bottle. Only open trusted
+tables. These actions launch installed tools through Bottles. They do not
+modify tool licenses or install paid features.
+
+## Preferences
+
+**Settings** provides a system, light or dark theme, English and Simplified or
+Traditional Chinese interface labels, and the default Bottles backend. Restart
+to apply theme and language changes. Settings are stored under the XDG config
+directory. Provider search results and external tool messages retain their
+original language. Profiles are stored under
 `$XDG_CONFIG_HOME/linux-cheat-manager/profiles.json` (default
 `~/.config/linux-cheat-manager/profiles.json`).
 

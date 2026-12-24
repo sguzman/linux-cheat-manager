@@ -1,0 +1,91 @@
+import io
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import zipfile
+
+import pytest
+
+from linux_cheat_manager import downloads
+
+
+def make_zip(path, files):
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+
+
+def test_rejects_traversal(tmp_path):
+    archive = tmp_path / "archive.zip"
+    make_zip(archive, {"../escape.exe": b"MZ"})
+    target = tmp_path / "target"
+    target.mkdir()
+    with pytest.raises(ValueError):
+        downloads.unpack_zip(archive, target)
+    assert not (tmp_path / "escape.exe").exists()
+
+
+def test_download_preserves_files_and_reuses_content(tmp_path):
+    archive = tmp_path / "fixture.zip"
+    make_zip(archive, {"trainer/a.exe": b"MZ test", "trainer/data.txt": b"data"})
+    data = archive.read_bytes()
+    def response():
+        mock = MagicMock()
+        mock.__enter__.return_value = mock
+        mock.iter_content.return_value = [data]
+        return mock
+    with patch.object(downloads, "fetch", side_effect=lambda *a, **k: response()):
+        first = downloads.download("https://flingtrainer.com/downloads/test", tmp_path / "library")
+        second = downloads.download("https://flingtrainer.com/downloads/test", tmp_path / "library")
+    assert first == second
+    assert first[0].read_bytes() == b"MZ test"
+    assert (first[0].parent / "data.txt").read_bytes() == b"data"
+
+
+def test_rejects_external_url():
+    assert not downloads.trusted_url("https://flingtrainer.com.evil.example/downloads/test")
+    with pytest.raises(ValueError):
+        downloads.fetch("https://example.org/file")
+
+
+def test_update_only_opted_in_and_preserves_original(tmp_path):
+    original = {"name": "Game", "executable": "/old/a.exe", "bottle": "Game",
+                "source_page": "https://flingtrainer.com/trainer/game/",
+                "source_url": "https://flingtrainer.com/downloads/old", "latest": True, "auto_update": True}
+    other = dict(original, auto_update=False)
+    with patch.object(downloads, "versions", return_value=[("new", "https://flingtrainer.com/downloads/new")]) as versions, \
+         patch.object(downloads, "download", return_value=[tmp_path / "a.exe"]):
+        changes, errors = downloads.update_latest([original, other])
+    assert not errors and len(changes) == 1
+    assert original["executable"] == "/old/a.exe"
+    assert changes[0][2]["executable"] == str(tmp_path / "a.exe")
+    assert versions.call_count == 1
+
+
+def test_update_failure_preserves_profile():
+    profile = {"name": "Game", "latest": True, "auto_update": True, "source_page": "bad"}
+    with patch.object(downloads, "versions", side_effect=ValueError("offline")):
+        changes, errors = downloads.update_latest([profile])
+    assert not changes and "offline" in errors[0]
+
+
+def test_rejects_symlink_archive(tmp_path):
+    archive = tmp_path / "links.zip"
+    with zipfile.ZipFile(archive, "w") as source:
+        entry = zipfile.ZipInfo("link")
+        entry.create_system = 3
+        entry.external_attr = (0o120777 << 16)
+        source.writestr(entry, "../outside")
+    target = tmp_path / "target"
+    target.mkdir()
+    with pytest.raises(ValueError):
+        downloads.unpack_zip(archive, target)
+
+
+def test_versions_only_returns_official_download_links():
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.text = '<a href="/downloads/abc">Release</a><a href="https://example.org/downloads/x">Bad</a>'
+    with patch.object(downloads, "fetch", return_value=response):
+        assert downloads.versions("https://flingtrainer.com/trainer/game/") == [
+            ("Release", "https://flingtrainer.com/downloads/abc")
+        ]
