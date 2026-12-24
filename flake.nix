@@ -18,8 +18,6 @@
             src = self;
             build-system = [ pkgs.python3Packages.setuptools ];
             dependencies = with pkgs.python3Packages; [ pyqt6 requests beautifulsoup4 ];
-            nativeBuildInputs = [ pkgs.qt6.wrapQtAppsHook ];
-            dontWrapQtApps = true;
             makeWrapperArgs = [
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}"
