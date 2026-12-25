@@ -241,6 +241,12 @@ class ManagerWindow(QMainWindow):
         self.download_button = QPushButton(tr("Download"))
         self.download_button.clicked.connect(self.download_selected)
         layout.addWidget(self.download_button)
+        imports = QHBoxLayout()
+        layout.addLayout(imports)
+        for label, action in (("Import archive", self.import_archive), ("Import direct link", self.import_link)):
+            button = QPushButton(tr(label))
+            button.clicked.connect(action)
+            imports.addWidget(button)
         self.statusBar().showMessage(tr("Double-click a search result to open its source page."))
         self.render()
         self.refresh()
@@ -358,6 +364,45 @@ class ManagerWindow(QMainWindow):
         self.statusBar().showMessage(tr("Loading FLiNG releases…"))
         self.start_task(lambda: downloads.versions(page),
                         lambda releases: self.select_release(page, title, bottle, releases))
+
+    def import_archive(self):
+        bottle = self.bottle.currentText()
+        if not bottle:
+            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
+            return
+        path, _ = QFileDialog.getOpenFileName(self, tr("Select trainer archive"), str(Path.home()),
+                                             "Trainer files (*.zip *.exe);;All files (*)")
+        if not path:
+            return
+        password, ok = QInputDialog.getText(self, tr("Archive password"), tr("Optional ZIP password"),
+                                            QLineEdit.EchoMode.Password)
+        if ok:
+            self.start_task(lambda: downloads.import_archive(path, password=password.encode() if password else None),
+                            lambda files: self.add_external(files, Path(path).stem, bottle))
+
+    def import_link(self):
+        bottle = self.bottle.currentText()
+        if not bottle:
+            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
+            return
+        url, ok = QInputDialog.getText(self, tr("Import direct link"), tr("Public HTTPS ZIP or EXE link"))
+        if not ok or not url.strip():
+            return
+        password, ok = QInputDialog.getText(self, tr("Archive password"), tr("Optional ZIP password"),
+                                            QLineEdit.EchoMode.Password)
+        if ok:
+            self.start_task(lambda: downloads.download_public(url.strip(), password=password.encode() if password else None),
+                            lambda files: self.add_external(files, "Imported trainer", bottle))
+
+    def add_external(self, files, name, bottle):
+        executable = self.choose_executable(files)
+        if not executable:
+            return
+        title, ok = QInputDialog.getText(self, tr("Trainer name"), tr("Name"), text=name)
+        if ok and title.strip():
+            game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
+            self.persist(self.profiles + [{"name": title.strip(), "executable": str(executable),
+                                          "bottle": bottle, "game": game}])
 
     def select_release(self, page, title, bottle, releases):
         if not releases:

@@ -89,3 +89,37 @@ def test_versions_only_returns_official_download_links():
         assert downloads.versions("https://flingtrainer.com/trainer/game/") == [
             ("Release", "https://flingtrainer.com/downloads/abc")
         ]
+
+
+def test_import_local_archive(tmp_path):
+    archive = tmp_path / "trainer.zip"
+    make_zip(archive, {"game.exe": b"MZ test", "support.dat": b"data"})
+    files = downloads.import_archive(archive, tmp_path / "library")
+    assert files[0].read_bytes() == b"MZ test"
+    assert (files[0].parent / "support.dat").read_bytes() == b"data"
+
+
+def test_public_url_rejects_private_and_credentials():
+    with pytest.raises(ValueError):
+        downloads.validate_public_url("http://example.org/file")
+    with pytest.raises(ValueError):
+        downloads.validate_public_url("https://user:pass@example.org/file")
+    with patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("127.0.0.1", 443))]):
+        with pytest.raises(ValueError):
+            downloads.validate_public_url("https://example.org/file")
+
+
+def test_public_download_checks_redirect_before_following(tmp_path):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.is_redirect = True
+    response.headers = {"Location": "https://localhost/file"}
+    def validate(url):
+        if "localhost" in url:
+            raise ValueError("private")
+    with patch.object(downloads, "validate_public_url", side_effect=validate) as check, \
+         patch("requests.get", return_value=response) as get:
+        with pytest.raises(ValueError, match="private"):
+            downloads.download_public("https://example.org/file", tmp_path)
+    assert check.call_count == 2
+    assert get.call_count == 1

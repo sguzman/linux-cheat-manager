@@ -48,6 +48,11 @@ archive paths and size, keeps previous downloads, and never executes a download
 automatically. If the site denies access, use its page in your browser and
 import the trusted executable.
 
+For other providers, use **Import archive** with a local ZIP or EXE, or
+**Import direct link** with a public HTTPS ZIP/EXE URL obtained from the
+provider. Login-protected pages and cloud-drive sharing links require the
+provider's browser interface. Imported files do not receive automatic updates.
+
 **Check update** lets you select another FLiNG release for a saved profile.
 For a profile downloaded from the first listed release, **Edit** offers an
 opt-in automatic update check on startup and every 24 hours. It follows the

@@ -1,8 +1,10 @@
 """Download explicitly selected FLiNG archives into a private trainer library."""
 import hashlib
+import ipaddress
 import os
 from pathlib import Path, PurePosixPath
 import stat
+import socket
 import tempfile
 from urllib.parse import urljoin, urlparse
 import zipfile
@@ -80,9 +82,8 @@ def is_executable(path):
         return stream.read(2) == b"MZ"
 
 
-def download(url, root=None, password=None):
-    if not trusted_url(url) or not urlparse(url).path.startswith("/downloads/"):
-        raise ValueError("Select an official FLiNG download link.")
+def store_chunks(chunks, root=None, password=None):
+    """Store an archive or executable atomically without running it."""
     root = Path(root) if root else data_root()
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as work:
@@ -90,8 +91,8 @@ def download(url, root=None, password=None):
         archive = work / "download"
         digest = hashlib.sha256()
         count = 0
-        with fetch(url, stream=True) as response, archive.open("wb") as output:
-            for chunk in response.iter_content(1024 * 1024):
+        with archive.open("wb") as output:
+            for chunk in chunks:
                 count += len(chunk)
                 if count > MAX_BYTES:
                     raise ValueError("Trainer download exceeds the size limit.")
@@ -106,15 +107,51 @@ def download(url, root=None, password=None):
         elif is_executable(archive):
             archive.rename(unpacked / "trainer.exe")
         else:
-            raise ValueError("The server did not return a supported ZIP or executable.")
+            raise ValueError("The file is not a supported ZIP or executable.")
         executables = sorted(p for p in unpacked.rglob("*") if p.is_file() and p.suffix.lower() == ".exe")
         if not executables:
-            raise ValueError("No Windows executable found in the download.")
+            raise ValueError("No Windows executable found in the archive.")
         final = root / digest.hexdigest()
         relative = [p.relative_to(unpacked) for p in executables]
         if not final.exists():
             unpacked.rename(final)
         return [final / path for path in relative]
+
+
+def download(url, root=None, password=None):
+    if not trusted_url(url) or not urlparse(url).path.startswith("/downloads/"):
+        raise ValueError("Select an official FLiNG download link.")
+    with fetch(url, stream=True) as response:
+        return store_chunks(response.iter_content(1024 * 1024), root, password)
+
+
+def import_archive(path, root=None, password=None):
+    with Path(path).open("rb") as stream:
+        return store_chunks(iter(lambda: stream.read(1024 * 1024), b""), root, password)
+
+
+def validate_public_url(url):
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
+        raise ValueError("Use a public HTTPS download link without credentials.")
+    addresses = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
+    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
+        raise ValueError("Download links must point to a public address.")
+
+
+def download_public(url, root=None, password=None):
+    for _ in range(6):
+        validate_public_url(url)
+        with requests.get(url, timeout=(15, 30), stream=True, allow_redirects=False) as response:
+            if response.is_redirect:
+                location = response.headers.get("Location")
+                if not location:
+                    raise ValueError("Missing redirect destination.")
+                url = urljoin(url, location)
+                continue
+            response.raise_for_status()
+            return store_chunks(response.iter_content(1024 * 1024), root, password)
+    raise ValueError("Too many redirects.")
 
 
 def update_latest(profiles):

@@ -9,7 +9,7 @@
 | MrAntiFun, FLiNG and XiaoXing source search | Implemented |
 | FLiNG download and version selection | Implemented for accessible official ZIP/EXE links |
 | FLiNG update checks | Manual and opt-in automatic checks of the first listed release |
-| Other providers' direct downloads | Browser import; external hosts and authentication vary |
+| Other providers' downloads | Local ZIP/EXE and user-supplied public HTTPS direct links; authenticated/cloud-drive pages require browser handling |
 | WeMod and Cheat Engine | Launch installed programs through Bottles |
 | Cheat Engine tables | Open a selected local table with a confirmed Windows path |
 | Themes and localization | System/light/dark; English and Chinese UI labels |

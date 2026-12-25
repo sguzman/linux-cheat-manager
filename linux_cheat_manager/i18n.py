@@ -108,3 +108,10 @@ STRINGS.update({
     "Windows table path": ("Windows 表路径", "Windows 表路徑"),
     "Confirm the table path as seen inside the bottle.": ("确认容器内的表文件路径。", "確認容器內的表格檔案路徑。"),
 })
+
+STRINGS.update({
+    "Import archive": ("导入压缩包", "匯入壓縮檔"),
+    "Import direct link": ("从直链导入", "從直連匯入"),
+    "Select trainer archive": ("选择修改器压缩包", "選擇修改器壓縮檔"),
+    "Public HTTPS ZIP or EXE link": ("公开的 HTTPS ZIP 或 EXE 链接", "公開的 HTTPS ZIP 或 EXE 連結"),
+})
