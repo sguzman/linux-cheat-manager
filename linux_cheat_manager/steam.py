@@ -122,16 +122,37 @@ def launch_log_directory():
     return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "linux-cheat-manager/logs"
 
 
-def proton_environment(game, shm_dir=Path("/dev/shm")):
-    """Match Wine's fsync setting to the prefix's existing shared memory."""
+def proton_environment(game, shm_dir=Path("/dev/shm"), proc_dir=Path("/proc")):
+    """Locate the fsync file in the running prefix's wineserver mount namespace."""
     env = dict(os.environ, STEAM_DIR=str(game.root))
+    env.pop("LCM_WINESERVER_SHM", None)
     try:
         inode = game.prefix.stat().st_ino
-        fsync_file = shm_dir / f"wine-{inode:x}-fsync"
-        enabled = fsync_file.exists()
+        filename = f"wine-{inode:x}-fsync"
+        shared = (shm_dir / filename).exists()
+        if not shared:
+            for process in proc_dir.iterdir():
+                if not process.name.isdecimal():
+                    continue
+                try:
+                    if not (process / "comm").read_text().strip().startswith("wineserver"):
+                        continue
+                    entries = (process / "environ").read_bytes().split(b"\0")
+                    prefix = str(game.prefix)
+                    if not any(entry.startswith(b"WINEPREFIX=") and
+                               os.path.realpath(os.fsdecode(entry[11:])) == os.path.realpath(prefix)
+                               for entry in entries):
+                        continue
+                    candidate = process / "root/dev/shm"
+                    if (candidate / filename).exists():
+                        env["LCM_WINESERVER_SHM"] = str(candidate)
+                        shared = True
+                        break
+                except (OSError, ValueError):
+                    continue
     except OSError as exc:
         raise SteamError(f"Could not inspect the Proton prefix: {exc}") from exc
-    env["WINEFSYNC"] = "1" if enabled else "0"
+    env["WINEFSYNC"] = "1" if shared else "0"
     return env
 
 
@@ -152,7 +173,8 @@ def launch_trainer(appid, executable):
                                          prefix=f"steam-{appid}-", suffix=".log", delete=False) as log:
             path = Path(log.name)
             log.write(f"Linux Cheat Manager launch diagnostics: no-bwrap, "
-                      f"WINEFSYNC={env['WINEFSYNC']}, prefix={game.prefix}\n")
+                      f"WINEFSYNC={env['WINEFSYNC']}, prefix={game.prefix}, "
+                      f"server_shm={env.get('LCM_WINESERVER_SHM', 'host')}\n")
             log.flush()
             process = subprocess.Popen(
                 [launcher, "--no-bwrap", "--appid", appid, str(Path(executable).resolve())],

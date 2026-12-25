@@ -12,9 +12,15 @@ let
           if arg == "--bind /etc/zoneinfo /usr/share/zoneinfo"
           then "--ro-bind ${pkgs.tzdata}/share/zoneinfo /usr/share/zoneinfo"
           else arg)
-        (args.extraBwrapArgs or [ ]) ++ [ "\"\${lcmGpuArgs[@]}\"" ];
+        (args.extraBwrapArgs or [ ]) ++ [ "\"\${lcmGpuArgs[@]}\"" "\"\${lcmShmArgs[@]}\"" ];
     });
     extraPreBwrapCmds = ''
+      lcmShmArgs=()
+      # Wine may keep fsync memory in the running game's mount namespace.
+      if [[ "''${LCM_WINESERVER_SHM:-}" =~ ^/proc/[0-9]+/root/dev/shm$ &&
+            -d "''${LCM_WINESERVER_SHM:-}" ]]; then
+        lcmShmArgs=(--bind "$LCM_WINESERVER_SHM" /dev/shm)
+      fi
       lcmGpuArgs=()
       if [[ ! -e /run/opengl-driver/lib/libGLX_nvidia.so.0 &&
             -e /usr/lib/libGLX_nvidia.so.0 &&

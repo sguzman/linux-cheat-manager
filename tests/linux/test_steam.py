@@ -162,3 +162,22 @@ def test_proton_environment_matches_existing_fsync(tmp_path, monkeypatch):
     env = steam.proton_environment(game, shm)
     assert env["WINEFSYNC"] == "1"
     assert env["STEAM_DIR"] == str(tmp_path)
+
+
+def test_proton_environment_uses_wineserver_shared_mount(tmp_path):
+    prefix = tmp_path / "pfx"
+    prefix.mkdir()
+    shm = tmp_path / "shm"
+    shm.mkdir()
+    proc = tmp_path / "proc"
+    server = proc / "123"
+    server.mkdir(parents=True)
+    (server / "comm").write_text("wineserver\n")
+    (server / "environ").write_bytes(b"WINEPREFIX=" + bytes(prefix) + b"\0")
+    server_shm = server / "root/dev/shm"
+    server_shm.mkdir(parents=True)
+    (server_shm / f"wine-{prefix.stat().st_ino:x}-fsync").touch()
+    game = steam.SteamGame("123", "Game", tmp_path, prefix)
+    env = steam.proton_environment(game, shm, proc)
+    assert env["WINEFSYNC"] == "1"
+    assert env["LCM_WINESERVER_SHM"] == str(server_shm)
