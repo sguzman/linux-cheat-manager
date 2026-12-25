@@ -45,9 +45,12 @@ def test_launch_trainer_uses_matching_appid_and_root(tmp_path):
     exe.write_bytes(b"MZ")
     game = steam.find_game("123", [root])
     with patch.object(steam, "find_game", return_value=game), \
+         patch.object(steam, "launch_log_directory", return_value=tmp_path / "logs"), \
          patch.object(steam.shutil, "which", return_value="/bin/protontricks-launch"), \
          patch.object(steam.subprocess, "Popen") as popen:
-        steam.launch_trainer("123", exe)
+        launch = steam.launch_trainer("123", exe)
+    assert launch.log_path.is_file()
+    assert launch.process is popen.return_value
     assert popen.call_args.args[0] == ["/bin/protontricks-launch", "--appid", "123", str(exe)]
     assert popen.call_args.kwargs["env"]["STEAM_DIR"] == str(root)
 
@@ -95,3 +98,25 @@ def test_steam_target_is_saved_with_profile(tmp_path):
         assert fields == {"backend": "steam", "bottle": "", "steam_appid": "123", "game": "Example Game"}
         window.close()
         app.processEvents()
+
+
+def test_launch_log_monitor_reports_exit(tmp_path):
+    import os
+    from unittest.mock import MagicMock
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+    from linux_cheat_manager.gui import ManagerWindow
+    from linux_cheat_manager.settings import DEFAULTS
+
+    app = QApplication.instance() or QApplication([])
+    with patch.object(ManagerWindow, "refresh"), \
+         patch("linux_cheat_manager.gui.load_profiles", return_value=[]):
+        window = ManagerWindow(DEFAULTS.copy())
+    process = MagicMock()
+    process.poll.return_value = 0
+    window.steam_launches = [steam.TrainerLaunch(process, tmp_path / "launch.log")]
+    window.check_steam_launches()
+    assert not window.steam_launches
+    assert "exited" in window.statusBar().currentMessage()
+    window.close()
+    app.processEvents()

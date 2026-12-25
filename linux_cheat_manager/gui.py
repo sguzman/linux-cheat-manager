@@ -177,6 +177,11 @@ class ManagerWindow(QMainWindow):
         self.task_error = None
         self.task_callback = None
         self.task_quiet = False
+        self.steam_launches = []
+        self.last_launch_log = None
+        self.launch_monitor = QTimer(self)
+        self.launch_monitor.setInterval(1000)
+        self.launch_monitor.timeout.connect(self.check_steam_launches)
         self.setWindowTitle(tr("Linux Cheat Manager"))
         self.resize(760, 480)
         self.path = profile_path()
@@ -259,6 +264,10 @@ class ManagerWindow(QMainWindow):
         update_button = QPushButton(tr("Check update"))
         update_button.clicked.connect(self.check_update)
         tools.addWidget(update_button)
+        self.launch_log_button = QPushButton(tr("View launch log"))
+        self.launch_log_button.setEnabled(False)
+        self.launch_log_button.clicked.connect(self.show_launch_log)
+        tools.addWidget(self.launch_log_button)
         refresh_catalog = QPushButton(tr("Refresh FLiNG index"))
         refresh_catalog.clicked.connect(self.refresh_fling_index)
         tools.addWidget(refresh_catalog)
@@ -726,8 +735,12 @@ class ManagerWindow(QMainWindow):
             return
         try:
             if profile.get("backend") == "steam":
-                steam.launch_trainer(profile.get("steam_appid", ""), profile["executable"])
-                self.statusBar().showMessage("Trainer launch requested through Protontricks.")
+                launch = steam.launch_trainer(profile.get("steam_appid", ""), profile["executable"])
+                self.last_launch_log = launch.log_path
+                self.launch_log_button.setEnabled(True)
+                self.steam_launches.append(launch)
+                self.launch_monitor.start()
+                self.statusBar().showMessage("Starting Protontricks. Use View launch log for diagnostics.")
                 return
             if profile.get("backend", "bottles") == "native":
                 launch_native(profile["executable"])
@@ -738,6 +751,44 @@ class ManagerWindow(QMainWindow):
             self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
         except (BottlesError, steam.SteamError, ValueError) as exc:
             QMessageBox.warning(self, tr("Launch failed"), str(exc))
+
+    def show_launch_log(self):
+        if not self.last_launch_log:
+            return
+        try:
+            text = self.last_launch_log.read_text(encoding="utf-8", errors="replace")[-16000:]
+        except OSError as exc:
+            text = str(exc)
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr("View launch log"))
+        dialog.setText(str(self.last_launch_log))
+        dialog.setDetailedText(text or "No output yet.")
+        dialog.exec()
+
+    def check_steam_launches(self):
+        running = []
+        for launch in self.steam_launches:
+            code = launch.process.poll()
+            if code is None:
+                running.append(launch)
+            elif code != 0:
+                self.last_launch_log = launch.log_path
+                self.statusBar().showMessage(f"Protontricks exited with code {code}. See launch log.")
+                dialog = QMessageBox(self)
+                dialog.setIcon(QMessageBox.Icon.Warning)
+                dialog.setWindowTitle(tr("Launch failed"))
+                dialog.setText(f"Protontricks exited with code {code}.")
+                dialog.setInformativeText(str(launch.log_path))
+                try:
+                    dialog.setDetailedText(launch.log_path.read_text(encoding="utf-8", errors="replace")[-16000:])
+                except OSError:
+                    pass
+                dialog.exec()
+            else:
+                self.statusBar().showMessage("Protontricks exited. Check the launch log if no trainer appeared.")
+        self.steam_launches = running
+        if not running:
+            self.launch_monitor.stop()
 
     def remove(self):
         row = self.trainers.currentRow()

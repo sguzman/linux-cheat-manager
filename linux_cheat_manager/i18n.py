@@ -3,6 +3,7 @@ LANGUAGE = "en"
 
 # English UI strings are the stable translation keys.
 STRINGS = {
+    "View launch log": ("查看启动日志", "查看啟動日誌"),
     "Launch target": ("启动目标", "啟動目標"),
     "Steam game": ("Steam 游戏", "Steam 遊戲"),
     "Refresh Steam games": ("刷新 Steam 游戏", "重新整理 Steam 遊戲"),

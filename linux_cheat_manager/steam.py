@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 
 
 class SteamError(RuntimeError):
@@ -109,6 +110,16 @@ def find_game(appid, roots=None):
     raise SteamError("Steam game was not found. Refresh the Steam library.")
 
 
+@dataclass
+class TrainerLaunch:
+    process: subprocess.Popen
+    log_path: Path
+
+
+def launch_log_directory():
+    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "linux-cheat-manager/logs"
+
+
 def launch_trainer(appid, executable):
     game = find_game(appid)
     if not game.proton_ready:
@@ -120,7 +131,16 @@ def launch_trainer(appid, executable):
         raise SteamError("Protontricks is missing. Run the Nix #steam package or install protontricks-launch.")
     env = dict(os.environ, STEAM_DIR=str(game.root))
     try:
-        return subprocess.Popen([launcher, "--appid", appid, str(Path(executable).resolve())], env=env)
+        directory = launch_log_directory()
+        directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                                         prefix=f"steam-{appid}-", suffix=".log", delete=False) as log:
+            path = Path(log.name)
+            process = subprocess.Popen(
+                [launcher, "--appid", appid, str(Path(executable).resolve())],
+                env=env, stdout=log, stderr=subprocess.STDOUT,
+            )
+        return TrainerLaunch(process, path)
     except OSError as exc:
         raise SteamError(f"Could not launch Protontricks: {exc}") from exc
 
