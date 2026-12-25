@@ -1,6 +1,8 @@
 """Discover Steam libraries and launch trainers in the matching Proton prefix."""
 from dataclasses import dataclass
 import os
+import csv
+import io
 from pathlib import Path
 import re
 import shutil
@@ -143,6 +145,34 @@ def launch_trainer(appid, executable):
         return TrainerLaunch(process, path)
     except OSError as exc:
         raise SteamError(f"Could not launch Protontricks: {exc}") from exc
+
+
+def visible_processes(appid):
+    """List Windows processes from the same Proton environment used for trainers."""
+    game = find_game(appid)
+    if not game.proton_ready:
+        raise SteamError("Launch the game through Proton once to create its prefix.")
+    launcher = shutil.which("protontricks")
+    if not launcher:
+        raise SteamError("Protontricks is missing. Use the Nix Steam package.")
+    try:
+        result = subprocess.run(
+            [launcher, "-c", "wine tasklist /fo csv /nh", appid],
+            env=dict(os.environ, STEAM_DIR=str(game.root)),
+            capture_output=True, text=True, timeout=90, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SteamError(f"Could not check Proton processes: {exc}") from exc
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()[-4000:]
+        raise SteamError(f"Proton process check failed ({result.returncode}): {detail}")
+    processes = set()
+    for row in csv.reader(io.StringIO(result.stdout)):
+        if row and row[0].strip().lower().endswith(".exe"):
+            processes.add(row[0].strip())
+    if not processes:
+        raise SteamError("Proton returned no process list. " + result.stderr.strip()[-2000:])
+    return sorted(processes, key=str.casefold)
 
 
 def launch_game(appid):

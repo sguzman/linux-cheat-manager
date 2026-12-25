@@ -120,3 +120,30 @@ def test_launch_log_monitor_reports_exit(tmp_path):
     assert "exited" in window.statusBar().currentMessage()
     window.close()
     app.processEvents()
+
+
+def test_visible_processes_checks_selected_proton_prefix(tmp_path):
+    import subprocess
+
+    game = steam.SteamGame("123", "Game", tmp_path, tmp_path / "pfx")
+    game.prefix.mkdir()
+    result = subprocess.CompletedProcess([], 0, '"GTA5_Enhanced.exe","123"\n"explorer.exe","4"\n', "")
+    with patch.object(steam, "find_game", return_value=game), \
+         patch.object(steam.shutil, "which", return_value="/bin/protontricks"), \
+         patch.object(steam.subprocess, "run", return_value=result) as run:
+        assert steam.visible_processes("123") == ["explorer.exe", "GTA5_Enhanced.exe"]
+    assert run.call_args.args[0] == ["/bin/protontricks", "-c", "wine tasklist /fo csv /nh", "123"]
+    assert run.call_args.kwargs["env"]["STEAM_DIR"] == str(tmp_path)
+
+
+def test_visible_processes_reports_failed_check(tmp_path):
+    import subprocess
+
+    game = steam.SteamGame("123", "Game", tmp_path, tmp_path / "pfx")
+    game.prefix.mkdir()
+    result = subprocess.CompletedProcess([], 1, "", "runtime failed")
+    with patch.object(steam, "find_game", return_value=game), \
+         patch.object(steam.shutil, "which", return_value="/bin/protontricks"), \
+         patch.object(steam.subprocess, "run", return_value=result):
+        with pytest.raises(steam.SteamError, match="runtime failed"):
+            steam.visible_processes("123")

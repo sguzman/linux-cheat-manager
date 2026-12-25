@@ -3,6 +3,9 @@ let
   # Keep the host GPU libraries read-only and scoped to the FHS runtime.
   # NixOS continues to use its /run/opengl-driver setup.
   steam = pkgs.steam.override {
+    # Wine uses /tmp/.wine-UID for its server socket. A private /tmp creates
+    # a separate server from the running Steam game and hides its processes.
+    privateTmp = false;
     buildFHSEnv = args: pkgs.buildFHSEnv (args // {
       extraBwrapArgs = map
         (arg:

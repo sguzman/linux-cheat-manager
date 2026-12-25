@@ -264,6 +264,9 @@ class ManagerWindow(QMainWindow):
         update_button = QPushButton(tr("Check update"))
         update_button.clicked.connect(self.check_update)
         tools.addWidget(update_button)
+        visibility_button = QPushButton(tr("Check game visibility"))
+        visibility_button.clicked.connect(self.check_game_visibility)
+        tools.addWidget(visibility_button)
         self.launch_log_button = QPushButton(tr("View launch log"))
         self.launch_log_button.setEnabled(False)
         self.launch_log_button.clicked.connect(self.show_launch_log)
@@ -751,6 +754,34 @@ class ManagerWindow(QMainWindow):
             self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
         except (BottlesError, steam.SteamError, ValueError) as exc:
             QMessageBox.warning(self, tr("Launch failed"), str(exc))
+
+    def check_game_visibility(self):
+        row = self.trainers.currentRow()
+        if row < 0 or self.profiles[row].get("backend") != "steam":
+            QMessageBox.information(self, "Game visibility", "Select a Steam trainer profile first.")
+            return
+        appid = self.profiles[row]["steam_appid"]
+        expected, ok = QInputDialog.getText(
+            self, "Game visibility", "Windows process name to check (optional, for example GTA5_Enhanced.exe)"
+        )
+        if not ok:
+            return
+        self.statusBar().showMessage("Checking processes in the Proton prefix…")
+        self.start_task(lambda: steam.visible_processes(appid),
+                        lambda processes: self.show_visible_processes(processes, expected.strip()))
+
+    def show_visible_processes(self, processes, expected):
+        if expected:
+            found = expected.casefold() in {name.casefold() for name in processes}
+            summary = f"{expected}: {'visible' if found else 'not visible'} in this Proton environment."
+        else:
+            summary = "Windows processes visible in this Proton environment."
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Game visibility")
+        dialog.setText(summary)
+        dialog.setInformativeText("Process visibility alone does not verify trainer compatibility.")
+        dialog.setDetailedText("\n".join(processes))
+        dialog.exec()
 
     def show_launch_log(self):
         if not self.last_launch_log:

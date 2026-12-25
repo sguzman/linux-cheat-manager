@@ -77,9 +77,16 @@ trainers in the selected Steam game's Proton prefix. The lighter
 3. Select the game, then download a matching trainer or use **Add trainer**.
 4. Select the saved profile and click **Launch game** to start it through Steam.
 5. Once in-game, click **Launch trainer**.
+6. If the trainer reports that the game is missing, select the profile and use
+   **Check game visibility** while the game is running. Enter the Windows
+   executable name or leave it blank to inspect the process list.
 
 The trainer must match the Windows game version and support Wine/Proton.
-Launching successfully does not guarantee attachment. Use trainers in offline
+The visibility check lists processes from the selected Proton prefix. A visible
+process still does not establish that the trainer supports the game build.
+The Nix Protontricks runtime shares the host temporary directory so Wine can
+connect to the running game’s Wine server. Launching successfully does not
+guarantee attachment. Use trainers in offline
 single-player games. The manager does not bypass anti-cheat.
 
 The manager detects standard Steam libraries and `STEAM_DIR`. Custom
