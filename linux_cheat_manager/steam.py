@@ -151,8 +151,11 @@ def launch_trainer(appid, executable):
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
                                          prefix=f"steam-{appid}-", suffix=".log", delete=False) as log:
             path = Path(log.name)
+            log.write(f"Linux Cheat Manager launch diagnostics: no-bwrap, "
+                      f"WINEFSYNC={env['WINEFSYNC']}, prefix={game.prefix}\n")
+            log.flush()
             process = subprocess.Popen(
-                [launcher, "--appid", appid, str(Path(executable).resolve())],
+                [launcher, "--no-bwrap", "--appid", appid, str(Path(executable).resolve())],
                 env=env, stdout=log, stderr=subprocess.STDOUT,
             )
         return TrainerLaunch(process, path)
@@ -170,7 +173,7 @@ def visible_processes(appid):
         raise SteamError("Protontricks is missing. Use the Nix Steam package.")
     try:
         result = subprocess.run(
-            [launcher, "-c", "wine tasklist /fo csv /nh", appid],
+            [launcher, "--no-bwrap", "-c", "wine tasklist /fo csv /nh", appid],
             env=proton_environment(game),
             capture_output=True, text=True, timeout=90, check=False,
         )

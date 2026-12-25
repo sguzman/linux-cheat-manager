@@ -49,9 +49,9 @@ def test_launch_trainer_uses_matching_appid_and_root(tmp_path):
          patch.object(steam.shutil, "which", return_value="/bin/protontricks-launch"), \
          patch.object(steam.subprocess, "Popen") as popen:
         launch = steam.launch_trainer("123", exe)
-    assert launch.log_path.is_file()
+    assert "launch diagnostics: no-bwrap" in launch.log_path.read_text()
     assert launch.process is popen.return_value
-    assert popen.call_args.args[0] == ["/bin/protontricks-launch", "--appid", "123", str(exe)]
+    assert popen.call_args.args[0] == ["/bin/protontricks-launch", "--no-bwrap", "--appid", "123", str(exe)]
     assert popen.call_args.kwargs["env"]["STEAM_DIR"] == str(root)
 
 
@@ -132,7 +132,7 @@ def test_visible_processes_checks_selected_proton_prefix(tmp_path):
          patch.object(steam.shutil, "which", return_value="/bin/protontricks"), \
          patch.object(steam.subprocess, "run", return_value=result) as run:
         assert steam.visible_processes("123") == ["explorer.exe", "GTA5_Enhanced.exe"]
-    assert run.call_args.args[0] == ["/bin/protontricks", "-c", "wine tasklist /fo csv /nh", "123"]
+    assert run.call_args.args[0] == ["/bin/protontricks", "--no-bwrap", "-c", "wine tasklist /fo csv /nh", "123"]
     assert run.call_args.kwargs["env"]["STEAM_DIR"] == str(tmp_path)
 
 
