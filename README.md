@@ -90,6 +90,11 @@ the recommended setup for the Nix Protontricks launcher.
 The Nix package supplies timezone data inside the Steam runtime for distributions
 without `/etc/zoneinfo`. No host system directory changes are required.
 
+On non-NixOS NVIDIA hosts with the Arch-style driver layout, the Protontricks
+runtime uses read-only host NVIDIA libraries and the host Vulkan ICD. NixOS
+continues to use its configured GPU driver paths. Other driver layouts may need
+separate configuration.
+
 ## Preferences
 
 **Settings** provides a system, light or dark theme, English and Simplified or
