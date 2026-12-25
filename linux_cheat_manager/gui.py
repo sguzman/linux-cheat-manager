@@ -1,7 +1,6 @@
 """Linux desktop frontend."""
 from pathlib import Path
 import sys
-import webbrowser
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -234,7 +233,7 @@ class ManagerWindow(QMainWindow):
         self.search_button.clicked.connect(self.search)
         search.addWidget(self.search_button)
         self.results = QListWidget()
-        self.results.itemActivated.connect(self.open_result)
+        self.results.itemActivated.connect(lambda _: self.download_selected())
         layout.addWidget(self.results)
         self.download_button = QPushButton(tr("Download"))
         self.download_button.clicked.connect(self.download_selected)
@@ -325,16 +324,50 @@ class ManagerWindow(QMainWindow):
     def download_selected(self):
         item = self.results.currentItem()
         bottle = self.bottle.currentText()
-        if not item or item.data(257) != "FLiNG":
-            QMessageBox.information(self, "Download", tr("Select a FLiNG search result first."))
+        if not item:
+            QMessageBox.information(self, "Download", tr("Select a trainer search result first."))
             return
         if not bottle:
             QMessageBox.warning(self, tr("Bottle required"), tr("Select the game's bottle first."))
             return
-        page, title = item.data(256), item.data(258)
-        self.statusBar().showMessage(tr("Loading FLiNG releases…"))
-        self.start_task(lambda: downloads.versions(page),
-                        lambda releases: self.select_release(page, title, bottle, releases))
+        page, provider, title = item.data(256), item.data(257), item.data(258)
+        if provider == "FLiNG":
+            self.statusBar().showMessage(tr("Loading FLiNG releases…"))
+            self.start_task(lambda: downloads.versions(page),
+                            lambda releases: self.select_release(page, title, bottle, releases))
+            return
+        from .sources import discover
+        self.statusBar().showMessage("Looking for standalone trainer downloads…")
+        self.start_task(lambda: discover(page, provider),
+                        lambda candidates: self.select_source_download(candidates, title, bottle))
+
+    def select_source_download(self, candidates, title, bottle):
+        if not candidates:
+            QMessageBox.information(
+                self, "No standalone download",
+                "This result has no accessible standalone ZIP or EXE link. "
+                "WeMod and Cheat Engine are excluded. Try another result or provider."
+            )
+            return
+        candidate = candidates[0]
+        if len(candidates) > 1:
+            labels = [f"{i + 1}. {entry.label}" for i, entry in enumerate(candidates)]
+            choice, ok = QInputDialog.getItem(self, "Select download", "Trainer file", labels, editable=False)
+            if not ok:
+                return
+            candidate = candidates[labels.index(choice)]
+        self.statusBar().showMessage(tr("Downloading trainer…"))
+        self.start_task(lambda: downloads.download_public(candidate.url),
+                        lambda files: self.add_source_downloaded(files, title, bottle))
+
+    def add_source_downloaded(self, files, title, bottle):
+        executable = self.choose_executable(files)
+        if not executable:
+            return
+        game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
+        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": game}
+        if self.persist(self.profiles + [profile]):
+            self.statusBar().showMessage(tr("Downloaded and saved trainer profile."))
 
     def import_archive(self):
         bottle = self.bottle.currentText()
@@ -617,21 +650,13 @@ class ManagerWindow(QMainWindow):
             item.setData(257, result.provider)
             item.setData(258, result.title)
             self.results.addItem(item)
-        self.statusBar().showMessage(f"{len(results)} results. Double-click to open source.")
+        self.statusBar().showMessage(f"{len(results)} results. Double-click to download.")
 
     def search_finished(self):
         self.search_thread.deleteLater()
         self.search_thread = None
         self.worker = None
         self.search_button.setEnabled(True)
-
-    def open_result(self, item):
-        url = item.data(256)
-        from urllib.parse import urlparse
-        if isinstance(url, str):
-            parsed = urlparse(url)
-            if parsed.scheme == "https" and parsed.hostname in ("mrantifun.net", "flingtrainer.com", "www.flingtrainer.com", "www.xiaoxingjie.com", "xiaoxingjie.com"):
-                webbrowser.open(url)
 
     def closeEvent(self, event):
         if self.task_thread or (self.search_thread and self.search_thread.isRunning()) or (self.programs_thread and self.programs_thread.isRunning()):

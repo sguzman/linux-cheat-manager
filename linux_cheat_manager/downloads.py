@@ -109,8 +109,10 @@ def store_chunks(chunks, root=None, password=None):
         else:
             raise ValueError("The file is not a supported ZIP or executable.")
         executables = sorted(p for p in unpacked.rglob("*") if p.is_file() and p.suffix.lower() == ".exe")
+        from .sources import excluded
+        executables = [p for p in executables if not excluded(p.name)]
         if not executables:
-            raise ValueError("No Windows executable found in the archive.")
+            raise ValueError("No supported standalone trainer executable found.")
         final = root / digest.hexdigest()
         relative = [p.relative_to(unpacked) for p in executables]
         if not final.exists():
@@ -131,7 +133,10 @@ def import_archive(path, root=None, password=None):
 
 
 def validate_public_url(url):
+    from .sources import excluded
     parsed = urlparse(url)
+    if excluded(url):
+        raise ValueError("WeMod and Cheat Engine downloads are excluded.")
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
         raise ValueError("Use a public HTTPS download link without credentials.")
     addresses = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)

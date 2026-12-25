@@ -9,7 +9,7 @@
 | MrAntiFun, FLiNG and XiaoXing source search | Implemented; FLiNG uses a bundled offline catalog |
 | FLiNG download and version selection | Implemented for accessible official ZIP/EXE links |
 | FLiNG update checks | Manual and opt-in automatic checks of the first listed release |
-| Other providers' downloads | Local ZIP/EXE and user-supplied public HTTPS direct links; authenticated/cloud-drive pages require browser handling |
+| Other providers' downloads | Automatic public ZIP/EXE and MrAntiFun attachment resolution, plus local imports and public direct links; authenticated/cloud-drive pages are unsupported |
 | Themes and localization | System/light/dark; English and Chinese UI labels |
 | Nix packaging | Flake and CI checks |
 | Live game attachment | Unverified on a real game installation |

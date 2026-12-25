@@ -40,14 +40,17 @@ trainer to share a process environment. A successful CLI invocation does not
 verify trainer attachment or game compatibility. Only use trainers you trust.
 
 Select MrAntiFun, FLiNG or XiaoXing in trainer source search. Double-click a
-result to open its source page. FLiNG search uses a bundled offline catalog. Use **Refresh FLiNG index** to
+result or select it and click **Download** to resolve and download a standalone
+trainer automatically. If a result only offers WeMod or Cheat Engine, it is
+excluded. Public ZIP/EXE links and MrAntiFun file attachments are supported.
+Some providers require authentication or offer only cloud-share pages, which
+cannot be downloaded automatically. FLiNG search uses a bundled offline catalog. Use **Refresh FLiNG index** to
 request an updated catalog when the site permits access.
 Select a FLiNG result and click **Download** to choose a release and save it
 to the private trainer library under `$XDG_DATA_HOME/linux-cheat-manager/trainers`
 (default `~/.local/share/linux-cheat-manager/trainers`). The manager validates
 archive paths and size, keeps previous downloads, and never executes a download
-automatically. If the site denies access, use its page in your browser and
-import the trusted executable.
+automatically. If the site denies access, the download reports the error.
 
 For other providers, use **Import archive** with a local ZIP or EXE, or
 **Import direct link** with a public HTTPS ZIP/EXE URL obtained from the

@@ -40,4 +40,5 @@ class MrAntiFunProvider:
         for link in soup.select("h3.contentRow-title a"):
             title = re.sub(r"\s+", " ", link.get_text(strip=True))
             url = urljoin(BASE_URL, link.get("href"))
-            yield Trainer(title=title, url=url)
+            if title and "list of all trainers" not in title.casefold() and "wemod" not in title.casefold():
+                yield Trainer(title=title, url=url)
