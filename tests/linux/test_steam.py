@@ -147,3 +147,18 @@ def test_visible_processes_reports_failed_check(tmp_path):
          patch.object(steam.subprocess, "run", return_value=result):
         with pytest.raises(steam.SteamError, match="runtime failed"):
             steam.visible_processes("123")
+
+
+def test_proton_environment_matches_existing_fsync(tmp_path, monkeypatch):
+    prefix = tmp_path / "pfx"
+    prefix.mkdir()
+    shm = tmp_path / "shm"
+    shm.mkdir()
+    game = steam.SteamGame("123", "Game", tmp_path, prefix)
+    monkeypatch.setenv("WINEFSYNC", "1")
+    assert steam.proton_environment(game, shm)["WINEFSYNC"] == "0"
+    (shm / f"wine-{prefix.stat().st_ino:x}-fsync").touch()
+    monkeypatch.setenv("WINEFSYNC", "0")
+    env = steam.proton_environment(game, shm)
+    assert env["WINEFSYNC"] == "1"
+    assert env["STEAM_DIR"] == str(tmp_path)

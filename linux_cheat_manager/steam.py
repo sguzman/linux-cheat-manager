@@ -122,6 +122,19 @@ def launch_log_directory():
     return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "linux-cheat-manager/logs"
 
 
+def proton_environment(game, shm_dir=Path("/dev/shm")):
+    """Match Wine's fsync setting to the prefix's existing shared memory."""
+    env = dict(os.environ, STEAM_DIR=str(game.root))
+    try:
+        inode = game.prefix.stat().st_ino
+        fsync_file = shm_dir / f"wine-{inode:x}-fsync"
+        enabled = fsync_file.exists()
+    except OSError as exc:
+        raise SteamError(f"Could not inspect the Proton prefix: {exc}") from exc
+    env["WINEFSYNC"] = "1" if enabled else "0"
+    return env
+
+
 def launch_trainer(appid, executable):
     game = find_game(appid)
     if not game.proton_ready:
@@ -131,7 +144,7 @@ def launch_trainer(appid, executable):
     launcher = shutil.which("protontricks-launch")
     if not launcher:
         raise SteamError("Protontricks is missing. Run the Nix #steam package or install protontricks-launch.")
-    env = dict(os.environ, STEAM_DIR=str(game.root))
+    env = proton_environment(game)
     try:
         directory = launch_log_directory()
         directory.mkdir(parents=True, exist_ok=True)
@@ -158,7 +171,7 @@ def visible_processes(appid):
     try:
         result = subprocess.run(
             [launcher, "-c", "wine tasklist /fo csv /nh", appid],
-            env=dict(os.environ, STEAM_DIR=str(game.root)),
+            env=proton_environment(game),
             capture_output=True, text=True, timeout=90, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
