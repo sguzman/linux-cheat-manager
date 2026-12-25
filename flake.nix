@@ -12,6 +12,7 @@
         let
           pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
           hasProton = system == "x86_64-linux";
+          protontricks = import ./nix/protontricks.nix { inherit pkgs; };
           mkManager = withSteam: pkgs.python3Packages.buildPythonApplication {
             pname = "linux-cheat-manager";
             version = "0.1.0";
@@ -23,7 +24,7 @@
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}"
             ] ++ pkgs.lib.optionals withSteam [
-              "--prefix" "PATH" ":" "${pkgs.protontricks}/bin"
+              "--prefix" "PATH" ":" "${protontricks}/bin"
             ];
             nativeCheckInputs = [ pkgs.python3Packages.pytest ];
             checkPhase = ''

@@ -87,6 +87,9 @@ The manager detects standard Steam libraries and `STEAM_DIR`. Custom
 additional configuration. Steam must be installed separately. Native Steam is
 the recommended setup for the Nix Protontricks launcher.
 
+The Nix package supplies timezone data inside the Steam runtime for distributions
+without `/etc/zoneinfo`. No host system directory changes are required.
+
 ## Preferences
 
 **Settings** provides a system, light or dark theme, English and Simplified or
