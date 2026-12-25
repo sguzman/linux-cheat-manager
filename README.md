@@ -27,7 +27,8 @@ nixpkgs `release-26.11`. The committed `flake.lock` records the tested revision.
 3. Optionally choose a saved Bottles program with **Choose Bottles program**.
 4. Add a trusted trainer executable. The profile remembers its bottle and selected game.
 5. Select the profile and use **Launch game** or **Launch trainer**. You can
-   change the association with **Edit**.
+   change the association with **Edit**. Right-click a search result or a saved
+profile with a source URL to visit the source page or copy its link.
 
 **Add native** registers a Linux executable for direct launch. It must already
 have executable permissions. Compatibility with a Windows game running under

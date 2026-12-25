@@ -1,12 +1,14 @@
 """Linux desktop frontend."""
 from pathlib import Path
 import sys
+from urllib.parse import urlparse
 
-from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, QTimer, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
     QDialogButtonBox, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QMenu, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
 from .bottles import Bottles, BottlesError
@@ -15,6 +17,23 @@ from .native import launch_native
 from . import downloads
 from .i18n import set_language, tr
 from .settings import apply_theme, load_settings, save_settings, settings_path
+
+
+def source_url(value):
+    """Accept only HTTPS links to supported trainer sources."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = urlparse(value)
+        if (parsed.scheme == "https" and parsed.hostname in (
+                "flingtrainer.com", "www.flingtrainer.com",
+                "xiaoxingjie.com", "www.xiaoxingjie.com")
+                and not parsed.username and not parsed.password
+                and parsed.port in (None, 443)):
+            return value
+    except ValueError:
+        pass
+    return None
 
 
 class SearchWorker(QObject):
@@ -204,6 +223,8 @@ class ManagerWindow(QMainWindow):
             button.clicked.connect(action)
             buttons.addWidget(button)
         self.trainers.itemActivated.connect(lambda _: self.launch())
+        self.trainers.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.trainers.customContextMenuRequested.connect(self.profile_context_menu)
         tools = QHBoxLayout()
         layout.addLayout(tools)
         update_button = QPushButton(tr("Check update"))
@@ -227,6 +248,8 @@ class ManagerWindow(QMainWindow):
         search.addWidget(self.search_button)
         self.results = QListWidget()
         self.results.itemActivated.connect(lambda _: self.download_selected())
+        self.results.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.results.customContextMenuRequested.connect(self.result_context_menu)
         layout.addWidget(self.results)
         self.search_status = QLabel("Search all providers or select one above.")
         self.search_status.setWordWrap(True)
@@ -317,6 +340,36 @@ class ManagerWindow(QMainWindow):
         if count or errors:
             self.statusBar().showMessage(f"Updated {count} profiles. " + "; ".join(errors))
 
+    def result_context_menu(self, position):
+        item = self.results.itemAt(position)
+        if item is None:
+            return
+        self.results.setCurrentItem(item)
+        self.show_source_menu(self.results, position, item.data(256))
+
+    def profile_context_menu(self, position):
+        item = self.trainers.itemAt(position)
+        if item is None:
+            return
+        self.trainers.setCurrentItem(item)
+        profile = self.profiles[self.trainers.row(item)]
+        self.show_source_menu(self.trainers, position, profile.get("source_page") or profile.get("web_url"))
+
+    def show_source_menu(self, widget, position, value):
+        url = source_url(value)
+        menu = QMenu(widget)
+        visit = menu.addAction(tr("Visit source page"))
+        copy = menu.addAction(tr("Copy source link"))
+        visit.setEnabled(bool(url))
+        copy.setEnabled(bool(url))
+        selected = menu.exec(widget.mapToGlobal(position))
+        if url and selected == visit:
+            if not QDesktopServices.openUrl(QUrl(url)):
+                self.statusBar().showMessage("Could not open the source page.")
+        elif url and selected == copy:
+            QApplication.clipboard().setText(url)
+        menu.deleteLater()
+
     def download_selected(self):
         item = self.results.currentItem()
         bottle = self.bottle.currentText()
@@ -354,14 +407,14 @@ class ManagerWindow(QMainWindow):
             candidate = candidates[labels.index(choice)]
         self.statusBar().showMessage(tr("Downloading trainer…"))
         self.start_task(lambda: downloads.download_public(candidate.url),
-                        lambda files: self.add_source_downloaded(files, title, bottle))
+                        lambda files: self.add_source_downloaded(files, title, bottle, page))
 
-    def add_source_downloaded(self, files, title, bottle):
+    def add_source_downloaded(self, files, title, bottle, page):
         executable = self.choose_executable(files)
         if not executable:
             return
         game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
-        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": game}
+        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": game, "web_url": page}
         if self.persist(self.profiles + [profile]):
             self.statusBar().showMessage(tr("Downloaded and saved trainer profile."))
 
@@ -578,7 +631,7 @@ class ManagerWindow(QMainWindow):
             profiles = self.profiles.copy()
             profiles[row] = dict(self.profiles[row], **dialog.profile())
             if any(profiles[row].get(key) != self.profiles[row].get(key) for key in ("executable", "backend")):
-                for key in ("source_page", "source_url", "latest", "auto_update"):
+                for key in ("source_page", "source_url", "web_url", "latest", "auto_update"):
                     profiles[row].pop(key, None)
             self.persist(profiles)
 

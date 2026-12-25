@@ -18,7 +18,7 @@ def load_profiles(path):
         and all(isinstance(p.get(k), str) for k in ("name", "executable", "bottle"))
         and isinstance(p.get("game", ""), str)
         and p.get("backend", "bottles") in ("bottles", "native")
-        and all(isinstance(p.get(k, ""), str) for k in ("source_page", "source_url"))
+        and all(isinstance(p.get(k, ""), str) for k in ("source_page", "source_url", "web_url"))
         and all(isinstance(p.get(k, False), bool) for k in ("latest", "auto_update"))
         for p in data
     ):
