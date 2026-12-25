@@ -123,3 +123,29 @@ def test_public_download_checks_redirect_before_following(tmp_path):
             downloads.download_public("https://example.org/file", tmp_path)
     assert check.call_count == 2
     assert get.call_count == 1
+
+
+def test_fling_download_sends_source_referer_on_redirect():
+    first = MagicMock()
+    first.is_redirect = True
+    first.headers = {"Location": "https://flingtrainer.com/files/game.exe"}
+    second = MagicMock()
+    second.is_redirect = False
+    second.status_code = 200
+    page = "https://flingtrainer.com/trainer/game/"
+    with patch.object(downloads.requests, "get", side_effect=[first, second]) as get:
+        assert downloads.fetch("https://flingtrainer.com/downloads/abc", referer=page) is second
+    assert get.call_count == 2
+    for call in get.call_args_list:
+        assert call.kwargs["headers"]["Referer"] == page
+        assert "LinuxCheatManager/" in call.kwargs["headers"]["User-Agent"]
+
+
+def test_fling_denial_is_reported():
+    response = MagicMock()
+    response.is_redirect = False
+    response.status_code = 403
+    with patch.object(downloads.requests, "get", return_value=response):
+        with pytest.raises(ValueError, match="HTTP 403"):
+            downloads.fetch("https://flingtrainer.com/downloads/abc")
+    response.close.assert_called_once()

@@ -266,7 +266,7 @@ class ManagerWindow(QMainWindow):
         self.statusBar().showMessage(tr("Refreshing FLiNG index…"))
         self.start_task(FlingProvider().refresh_index,
                         lambda entries: self.statusBar().showMessage(
-                            f"FLiNG index refreshed: {len(entries)} entries."))
+                            f"FLiNG index refreshed: {len(entries)} entries."), quiet=True)
 
     def start_task(self, function, callback, quiet=False):
         if self.task_thread:
@@ -418,7 +418,7 @@ class ManagerWindow(QMainWindow):
         if not ok:
             return
         self.statusBar().showMessage(tr("Downloading trainer…"))
-        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None),
+        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None, source_page=page),
                         lambda files: self.add_downloaded(files, page, url, title, bottle, index == 0))
 
     def choose_executable(self, files):
@@ -466,7 +466,7 @@ class ManagerWindow(QMainWindow):
         password, ok = QInputDialog.getText(self, tr("Archive password"), tr("Optional ZIP password"), QLineEdit.EchoMode.Password)
         if not ok:
             return
-        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None),
+        self.start_task(lambda: downloads.download(url, password=password.encode() if password else None, source_page=profile["source_page"]),
                         lambda files: self.replace_downloaded(profile, files, url, index == 0))
 
     def replace_downloaded(self, profile, files, url, latest):
@@ -659,6 +659,8 @@ class ManagerWindow(QMainWindow):
             if current.error:
                 errors.append(f"{provider}: {current.error}")
         self.search_status.setText(" | ".join(summaries))
+        if not any(batch.results for batch in self.search_batches.values()):
+            self.search_status.setText(" | ".join(summaries) + " — no matches so far")
         self.search_status.setToolTip("\n".join(errors))
         self.statusBar().showMessage(f"{self.results.count()} results. Double-click to download.")
 

@@ -12,6 +12,8 @@ import zipfile
 from bs4 import BeautifulSoup
 import requests
 
+from cheater.http import HTTP_HEADERS
+
 MAX_BYTES = 200 * 1024 * 1024
 HOSTS = ("flingtrainer.com", "www.flingtrainer.com")
 
@@ -21,11 +23,16 @@ def trusted_url(url):
     return parsed.scheme == "https" and parsed.hostname in HOSTS and not parsed.username and not parsed.password
 
 
-def fetch(url, **kwargs):
+def fetch(url, referer=None, **kwargs):
+    headers = dict(HTTP_HEADERS)
+    if referer:
+        if not trusted_url(referer):
+            raise ValueError("Invalid FLiNG source page.")
+        headers["Referer"] = referer
     for _ in range(6):
         if not trusted_url(url):
             raise ValueError("Download redirected outside the official FLiNG site.")
-        response = requests.get(url, timeout=(15, 30), allow_redirects=False, **kwargs)
+        response = requests.get(url, headers=headers, timeout=(15, 30), allow_redirects=False, **kwargs)
         if response.is_redirect:
             location = response.headers.get("Location")
             response.close()
@@ -33,6 +40,9 @@ def fetch(url, **kwargs):
                 raise ValueError("Missing redirect destination.")
             url = urljoin(url, location)
             continue
+        if response.status_code == 403:
+            response.close()
+            raise ValueError("FLiNG denied access to this page or download (HTTP 403).")
         response.raise_for_status()
         return response
     raise ValueError("Too many redirects.")
@@ -120,10 +130,10 @@ def store_chunks(chunks, root=None, password=None):
         return [final / path for path in relative]
 
 
-def download(url, root=None, password=None):
+def download(url, root=None, password=None, source_page=None):
     if not trusted_url(url) or not urlparse(url).path.startswith("/downloads/"):
         raise ValueError("Select an official FLiNG download link.")
-    with fetch(url, stream=True) as response:
+    with fetch(url, referer=source_page, stream=True) as response:
         return store_chunks(response.iter_content(1024 * 1024), root, password)
 
 
@@ -172,7 +182,7 @@ def update_latest(profiles):
             url = releases[0][1]
             if url == profile.get("source_url"):
                 continue
-            files = download(url)
+            files = download(url, source_page=profile["source_page"])
             matching = [p for p in files if p.name == Path(profile["executable"]).name]
             if len(matching) == 1:
                 executable = matching[0]

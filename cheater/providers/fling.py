@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 import requests
 
 from .base import Trainer
+from ..http import HTTP_HEADERS
 
 INDEX_URL = "https://flingtrainer.com/all-trainers/"
 CATALOG = Path(__file__).with_name("fling_catalog.json")
@@ -56,7 +57,9 @@ class FlingProvider:
         return list(entries.values())
 
     def refresh_index(self):
-        response = requests.get(INDEX_URL, timeout=20)
+        response = requests.get(INDEX_URL, headers=HTTP_HEADERS, timeout=20)
+        if response.status_code == 403:
+            raise ValueError("FLiNG denied the catalog refresh. The bundled catalog remains available.")
         response.raise_for_status()
         entries = self.parse_index(response.text)
         if not entries:
