@@ -1,5 +1,8 @@
 from unittest.mock import patch
 
+import pytest
+import requests
+
 from cheater.providers.fling import FlingProvider
 
 HTML = """
@@ -18,10 +21,26 @@ def test_parse_index():
     ]
 
 
-def test_search_and_cache(tmp_path):
+def test_bundled_search_never_contacts_site(tmp_path):
+    provider = FlingProvider(tmp_path)
+    with patch("cheater.providers.fling.requests.get", side_effect=AssertionError("network")):
+        assert provider.search("elden ring")
+        assert provider.search("unlikely nonexistent title") == []
+
+
+def test_refresh_and_cache(tmp_path):
     provider = FlingProvider(tmp_path)
     with patch("cheater.providers.fling.requests.get") as get:
         get.return_value.text = HTML
+        provider.refresh_index()
         assert provider.search("Example")[0].provider == "FLiNG"
-        assert provider.search("missing") == []
         assert get.call_count == 1
+
+
+def test_failed_refresh_preserves_search(tmp_path):
+    provider = FlingProvider(tmp_path)
+    with patch("cheater.providers.fling.requests.get") as get:
+        get.return_value.raise_for_status.side_effect = requests.HTTPError("403 Forbidden")
+        with pytest.raises(requests.HTTPError):
+            provider.refresh_index()
+        assert provider.search("elden ring")

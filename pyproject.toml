@@ -15,3 +15,6 @@ linux-cheat-manager = "linux_cheat_manager.gui:main"
 
 [tool.setuptools.packages.find]
 include = ["linux_cheat_manager*", "cheater*"]
+
+[tool.setuptools.package-data]
+"cheater.providers" = ["fling_catalog.json"]

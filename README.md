@@ -40,7 +40,8 @@ trainer to share a process environment. A successful CLI invocation does not
 verify trainer attachment or game compatibility. Only use trainers you trust.
 
 Select MrAntiFun, FLiNG or XiaoXing in trainer source search. Double-click a
-result to open its source page. FLiNG search caches its index for 24 hours.
+result to open its source page. FLiNG search uses a bundled offline catalog. Use **Refresh FLiNG index** to
+request an updated catalog when the site permits access.
 Select a FLiNG result and click **Download** to choose a release and save it
 to the private trainer library under `$XDG_DATA_HOME/linux-cheat-manager/trainers`
 (default `~/.local/share/linux-cheat-manager/trainers`). The manager validates
@@ -59,15 +60,6 @@ opt-in automatic update check on startup and every 24 hours. It follows the
 first release on the source page and retains old files. Game-version
 compatibility still needs your judgment. Encrypted ZIPs can require a password;
 automatic updates cannot supply one.
-
-## External tools
-
-Install WeMod or Cheat Engine in the game’s bottle and add them to the Bottles
-program list. Set their exact program names in **Settings**, select the bottle,
-and use the launch buttons. **Open Cheat Engine table** accepts a local table
-and asks you to confirm its Windows path inside the bottle. Only open trusted
-tables. These actions launch installed tools through Bottles. They do not
-modify tool licenses or install paid features.
 
 ## Preferences
 

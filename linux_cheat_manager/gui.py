@@ -87,8 +87,6 @@ class SettingsDialog(QDialog):
             ("theme", "Theme", ["system", "light", "dark"]),
             ("language", "Language", ["en", "zh_CN", "zh_TW"]),
             ("bottles_mode", "Bottles backend", ["auto", "native", "flatpak"]),
-            ("wemod_program", "WeMod program", None),
-            ("cheat_engine_program", "Cheat Engine program", None),
         ):
             if options:
                 widget = QComboBox()
@@ -216,12 +214,12 @@ class ManagerWindow(QMainWindow):
         self.trainers.itemActivated.connect(lambda _: self.launch())
         tools = QHBoxLayout()
         layout.addLayout(tools)
-        for label, action in (("Check update", self.check_update), ("Launch WeMod", lambda: self.launch_tool("wemod_program")),
-                              ("Launch Cheat Engine", lambda: self.launch_tool("cheat_engine_program")),
-                              ("Open Cheat Engine table", self.open_table)):
-            button = QPushButton(tr(label))
-            button.clicked.connect(action)
-            tools.addWidget(button)
+        update_button = QPushButton(tr("Check update"))
+        update_button.clicked.connect(self.check_update)
+        tools.addWidget(update_button)
+        refresh_catalog = QPushButton(tr("Refresh FLiNG index"))
+        refresh_catalog.clicked.connect(self.refresh_fling_index)
+        tools.addWidget(refresh_catalog)
         layout.addWidget(QLabel(tr("Trainer source search")))
         search = QHBoxLayout()
         layout.addLayout(search)
@@ -259,9 +257,6 @@ class ManagerWindow(QMainWindow):
         dialog = SettingsDialog(self.settings, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             values = dialog.values()
-            if not values["wemod_program"] or not values["cheat_engine_program"]:
-                QMessageBox.warning(self, "Settings", tr("Program names cannot be empty."))
-                return
             try:
                 save_settings(settings_path(), values)
             except OSError as exc:
@@ -271,36 +266,12 @@ class ManagerWindow(QMainWindow):
             self.mode.setCurrentText(values["bottles_mode"])
             QMessageBox.information(self, "Settings", tr("Restart the manager to apply theme and language changes."))
 
-    def launch_tool(self, key):
-        try:
-            backend = self.bottles or Bottles(self.mode.currentText())
-            backend.launch_program(self.bottle.currentText(), self.settings[key])
-            self.statusBar().showMessage(f"Launch requested: {self.settings[key]}")
-        except BottlesError as exc:
-            QMessageBox.warning(self, tr("Launch failed"), str(exc))
-
-    def open_table(self):
-        bottle = self.bottle.currentText()
-        if not bottle:
-            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
-            return
-        filename, _ = QFileDialog.getOpenFileName(self, tr("Select Cheat Engine table"), str(Path.home()),
-                                                  "Cheat Engine tables (*.CT *.ct)")
-        if not filename:
-            return
-        # Wine's usual Z: mapping is editable because bottle mappings can differ.
-        suggested = "Z:" + filename.replace("/", "\\")
-        windows_path, ok = QInputDialog.getText(
-            self, tr("Windows table path"), tr("Confirm the table path as seen inside the bottle."), text=suggested
-        )
-        if not ok or not windows_path.strip():
-            return
-        try:
-            backend = self.bottles or Bottles(self.mode.currentText())
-            backend.launch_program(bottle, self.settings["cheat_engine_program"], [windows_path.strip()])
-            self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
-        except BottlesError as exc:
-            QMessageBox.warning(self, tr("Launch failed"), str(exc))
+    def refresh_fling_index(self):
+        from cheater.providers.fling import FlingProvider
+        self.statusBar().showMessage(tr("Refreshing FLiNG index…"))
+        self.start_task(FlingProvider().refresh_index,
+                        lambda entries: self.statusBar().showMessage(
+                            f"FLiNG index refreshed: {len(entries)} entries."))
 
     def start_task(self, function, callback, quiet=False):
         if self.task_thread:

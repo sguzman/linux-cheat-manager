@@ -21,8 +21,6 @@ STRINGS = {
     "Search": ("搜索", "搜尋"),
     "Download": ("下载", "下載"),
     "Check update": ("检查更新", "檢查更新"),
-    "Launch WeMod": ("启动 WeMod", "啟動 WeMod"),
-    "Launch Cheat Engine": ("启动 Cheat Engine", "啟動 Cheat Engine"),
     "Name": ("名称", "名稱"),
     "Trainer type": ("修改器类型", "修改器類型"),
     "Trainer path": ("修改器路径", "修改器路徑"),
@@ -30,8 +28,6 @@ STRINGS = {
     "Edit trainer profile": ("编辑修改器档案", "編輯修改器設定檔"),
     "Theme": ("主题", "主題"),
     "Language": ("语言", "語言"),
-    "WeMod program": ("WeMod 程序", "WeMod 程式"),
-    "Cheat Engine program": ("Cheat Engine 程序", "Cheat Engine 程式"),
     "Auto-update latest FLiNG version": ("自动更新 FLiNG 最新版本", "自動更新 FLiNG 最新版本"),
     "Save": ("保存", "儲存"),
     "Cancel": ("取消", "取消"),
@@ -91,7 +87,6 @@ STRINGS.update({
     "Select the game's bottle first.": ("请先选择游戏容器。", "請先選擇遊戲容器。"),
     "This profile has no FLiNG source page.": ("此档案没有 FLiNG 来源页面。", "此設定檔沒有 FLiNG 來源頁面。"),
     "Another download or update is running.": ("另一个下载或更新正在进行。", "另一個下載或更新正在進行。"),
-    "Program names cannot be empty.": ("程序名称不能为空。", "程式名稱不能空白。"),
     "Restart the manager to apply theme and language changes.": ("重启管理器以应用主题和语言更改。", "重新啟動管理器以套用主題和語言變更。"),
     "Native trainer launch requested.": ("已请求启动 Linux 修改器。", "已要求啟動 Linux 修改器。"),
     "Game launch requested through Bottles.": ("已通过 Bottles 请求启动游戏。", "已透過 Bottles 要求啟動遊戲。"),
@@ -102,12 +97,6 @@ STRINGS.update({
     "Double-click a search result to open its source page.": ("双击搜索结果以打开来源页面。", "按兩下搜尋結果以開啟來源頁面。"),
 })
 
-STRINGS.update({
-    "Open Cheat Engine table": ("打开 Cheat Engine 表", "開啟 Cheat Engine 表"),
-    "Select Cheat Engine table": ("选择 Cheat Engine 表", "選擇 Cheat Engine 表"),
-    "Windows table path": ("Windows 表路径", "Windows 表路徑"),
-    "Confirm the table path as seen inside the bottle.": ("确认容器内的表文件路径。", "確認容器內的表格檔案路徑。"),
-})
 
 STRINGS.update({
     "Import archive": ("导入压缩包", "匯入壓縮檔"),

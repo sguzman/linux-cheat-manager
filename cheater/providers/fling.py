@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import re
 import tempfile
-import time
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -13,7 +12,7 @@ import requests
 from .mrantifun import Trainer
 
 INDEX_URL = "https://flingtrainer.com/all-trainers/"
-CACHE_SECONDS = 24 * 60 * 60
+CATALOG = Path(__file__).with_name("fling_catalog.json")
 
 
 class FlingProvider:
@@ -36,17 +35,20 @@ class FlingProvider:
         return list(entries.values())
 
     def index(self):
-        if self.cache.exists():
+        # Search works offline even when the source rejects automated requests.
+        for path in (self.cache, CATALOG):
             try:
-                if time.time() - self.cache.stat().st_mtime < CACHE_SECONDS:
-                    data = json.loads(self.cache.read_text(encoding="utf-8"))
-                    if isinstance(data, list) and data and all(
-                        isinstance(x, dict) and isinstance(x.get("title"), str) and isinstance(x.get("url"), str)
-                        for x in data
-                    ):
-                        return data
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, list) and data and all(
+                    isinstance(x, dict) and isinstance(x.get("title"), str)
+                    and isinstance(x.get("url"), str) for x in data
+                ):
+                    return data
             except (OSError, ValueError):
-                pass
+                continue
+        raise ValueError("The bundled FLiNG catalog is unavailable.")
+
+    def refresh_index(self):
         response = requests.get(INDEX_URL, timeout=20)
         response.raise_for_status()
         entries = self.parse_index(response.text)

@@ -10,8 +10,6 @@ DEFAULTS = {
     "theme": "system",
     "language": "en",
     "bottles_mode": "auto",
-    "wemod_program": "WeMod",
-    "cheat_engine_program": "Cheat Engine",
 }
 
 
