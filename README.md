@@ -1,7 +1,7 @@
 # Linux Cheat Manager
 
-A Linux desktop trainer manager built on the Game Cheats Manager source and the
-MrAntiFun integration from [the fork](https://github.com/sguzman/Game-Cheats-Manager).
+A Linux desktop trainer manager built on the Game Cheats Manager source, with
+trainer integrations and Bottles support.
 The original application is retained under `src/` for reference and further
 porting. The Linux entry point is a separate PyQt6 frontend sharing the
 `cheater/` provider code.
@@ -39,10 +39,10 @@ Windows trainers vary in Wine compatibility and may require the game and
 trainer to share a process environment. A successful CLI invocation does not
 verify trainer attachment or game compatibility. Only use trainers you trust.
 
-Select MrAntiFun, FLiNG or XiaoXing in trainer source search. Double-click a
+Search **All providers** (the default), or select FLiNG or XiaoXing individually. Double-click a
 result or select it and click **Download** to resolve and download a standalone
 trainer automatically. If a result only offers WeMod or Cheat Engine, it is
-excluded. Public ZIP/EXE links and MrAntiFun file attachments are supported.
+excluded. Public ZIP/EXE links are supported.
 Some providers require authentication or offer only cloud-share pages, which
 cannot be downloaded automatically. FLiNG search uses a bundled offline catalog. Use **Refresh FLiNG index** to
 request an updated catalog when the site permits access.

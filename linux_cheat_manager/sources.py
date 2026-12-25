@@ -17,7 +17,6 @@ class Candidate:
 
 
 HOSTS = {
-    "MrAntiFun": ("mrantifun.net", "www.mrantifun.net"),
     "XiaoXing": ("xiaoxingjie.com", "www.xiaoxingjie.com"),
 }
 EXCLUDED = ("wemod", "cheatengine")
@@ -31,26 +30,19 @@ def excluded(value):
 def file_candidates(html, page, provider):
     soup = BeautifulSoup(html, "html.parser")
     found = {}
-    selectors = "article.message .message-body a[href], article.message .attachment a[href], article.message a.file-preview[href]" if provider == "MrAntiFun" else ".entry-content a[href], article a[href]"
+    selectors = ".entry-content a[href], article a[href]"
     for link in soup.select(selectors):
         url = urljoin(page, link["href"])
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
             continue
         label = link.get_text(" ", strip=True)
-        parent = link.find_parent(class_="file")
-        if parent:
-            name = parent.select_one(".file-name")
-            if name:
-                label = name.get("title") or name.get_text(" ", strip=True)
         path = unquote(parsed.path)
         filename = PurePosixPath(path).name
         if excluded(url + " " + label):
             continue
-        attachment = (provider == "MrAntiFun" and parsed.hostname in HOSTS[provider]
-                      and path.startswith("/attachments/") and parent is not None)
         direct = re.search(r"\.(zip|exe)$", filename, re.I) or re.search(r"\.(zip|exe)$", label, re.I)
-        if not attachment and not direct:
+        if not direct:
             continue
         found.setdefault(url, Candidate(label or filename or "Trainer archive", url))
     return list(found.values())

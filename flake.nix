@@ -25,6 +25,8 @@
             nativeCheckInputs = [ pkgs.python3Packages.pytest ];
             checkPhase = ''
               runHook preCheck
+              export QT_QPA_PLATFORM=offscreen
+              export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
               python -m pytest tests
               runHook postCheck
             '';

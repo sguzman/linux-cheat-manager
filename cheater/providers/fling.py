@@ -4,12 +4,13 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import unicodedata
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 import requests
 
-from .mrantifun import Trainer
+from .base import Trainer
 
 INDEX_URL = "https://flingtrainer.com/all-trainers/"
 CATALOG = Path(__file__).with_name("fling_catalog.json")
@@ -35,18 +36,24 @@ class FlingProvider:
         return list(entries.values())
 
     def index(self):
-        # Search works offline even when the source rejects automated requests.
-        for path in (self.cache, CATALOG):
+        # A stale or partial cache must never hide the bundled catalog.
+        entries = {}
+        for path in (CATALOG, self.cache):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(data, list) and data and all(
-                    isinstance(x, dict) and isinstance(x.get("title"), str)
-                    and isinstance(x.get("url"), str) for x in data
-                ):
-                    return data
+                if not isinstance(data, list):
+                    continue
+                for item in data:
+                    if isinstance(item, dict) and isinstance(item.get("title"), str) and isinstance(item.get("url"), str):
+                        parsed = urlparse(item["url"])
+                        if (parsed.scheme == "https" and parsed.hostname in ("flingtrainer.com", "www.flingtrainer.com")
+                                and parsed.path.startswith("/trainer/")):
+                            entries[item["url"]] = item
             except (OSError, ValueError):
                 continue
-        raise ValueError("The bundled FLiNG catalog is unavailable.")
+        if not entries:
+            raise ValueError("The FLiNG catalog is unavailable.")
+        return list(entries.values())
 
     def refresh_index(self):
         response = requests.get(INDEX_URL, timeout=20)
@@ -71,9 +78,20 @@ class FlingProvider:
             pass  # Searching still works if the cache directory is read-only.
         return entries
 
+    @staticmethod
+    def search_words(value):
+        value = unicodedata.normalize("NFKD", value.casefold())
+        value = "".join(c for c in value if not unicodedata.combining(c))
+        value = re.sub(r"['’‘]", "", value)
+        return re.findall(r"[^\W_]+", value)
+
     def search(self, query):
-        words = re.findall(r"\w+", query.casefold())
+        words = self.search_words(query)
         if not words:
             return []
-        return [Trainer(x["title"], x["url"], "FLiNG") for x in self.index()
-                if all(word in x["title"].casefold() for word in words)]
+        results = []
+        for item in self.index():
+            title = " ".join(self.search_words(item["title"]))
+            if all(word in title for word in words):
+                results.append(Trainer(item["title"], item["url"], "FLiNG"))
+        return results

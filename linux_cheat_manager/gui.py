@@ -29,16 +29,9 @@ class SearchWorker(QObject):
 
     def run(self):
         try:
-            if self.provider == "FLiNG":
-                from cheater.providers.fling import FlingProvider
-                results = FlingProvider().search(self.query)
-            elif self.provider == "XiaoXing":
-                from cheater.providers.xiaoxing import XiaoXingProvider
-                results = XiaoXingProvider().search(self.query)
-            else:
-                from cheater.search import search_all
-                results = search_all(self.query)
-            self.results.emit(results)
+            from cheater.search import search_providers
+            for batch in search_providers(self.query, self.provider):
+                self.results.emit(batch)
         except Exception as exc:
             self.error.emit(str(exc))
         finally:
@@ -223,7 +216,7 @@ class ManagerWindow(QMainWindow):
         search = QHBoxLayout()
         layout.addLayout(search)
         self.provider = QComboBox()
-        self.provider.addItems(["MrAntiFun", "FLiNG", "XiaoXing"])
+        self.provider.addItems(["All providers", "FLiNG", "XiaoXing"])
         search.addWidget(self.provider)
         self.query = QLineEdit()
         self.query.setPlaceholderText(tr("Game title"))
@@ -235,6 +228,9 @@ class ManagerWindow(QMainWindow):
         self.results = QListWidget()
         self.results.itemActivated.connect(lambda _: self.download_selected())
         layout.addWidget(self.results)
+        self.search_status = QLabel("Search all providers or select one above.")
+        self.search_status.setWordWrap(True)
+        layout.addWidget(self.search_status)
         self.download_button = QPushButton(tr("Download"))
         self.download_button.clicked.connect(self.download_selected)
         layout.addWidget(self.download_button)
@@ -244,7 +240,7 @@ class ManagerWindow(QMainWindow):
             button = QPushButton(tr(label))
             button.clicked.connect(action)
             imports.addWidget(button)
-        self.statusBar().showMessage(tr("Double-click a search result to open its source page."))
+        self.statusBar().showMessage("Double-click a result or select Download.")
         self.render()
         self.refresh()
         self.update_timer = QTimer(self)
@@ -630,27 +626,41 @@ class ManagerWindow(QMainWindow):
         if not query or self.search_thread:
             return
         self.results.clear()
+        self.search_batches = {}
+        self.search_status.setText("Searching…")
         self.search_button.setEnabled(False)
         self.search_thread = QThread(self)
         self.worker = SearchWorker(query, self.provider.currentText())
         self.worker.moveToThread(self.search_thread)
         self.search_thread.started.connect(self.worker.run)
         self.worker.results.connect(self.show_results)
-        self.worker.error.connect(lambda message: self.statusBar().showMessage(message))
+        self.worker.error.connect(lambda message: self.search_status.setText("Search failed: " + message))
         self.worker.finished.connect(self.search_thread.quit)
         self.worker.finished.connect(self.worker.deleteLater)
         self.search_thread.finished.connect(self.search_finished)
         self.search_thread.start()
         self.statusBar().showMessage(f"Searching {self.provider.currentText()}…")
 
-    def show_results(self, results):
-        for result in results:
+    def show_results(self, batch):
+        self.search_batches[batch.provider] = batch
+        for result in batch.results:
             item = QListWidgetItem(f"{result.title} — {result.provider}")
             item.setData(256, result.url)
             item.setData(257, result.provider)
             item.setData(258, result.title)
             self.results.addItem(item)
-        self.statusBar().showMessage(f"{len(results)} results. Double-click to download.")
+        summaries = []
+        errors = []
+        for provider in ("FLiNG", "XiaoXing"):
+            if provider not in self.search_batches:
+                continue
+            current = self.search_batches[provider]
+            summaries.append(f"{provider}: failed" if current.error else f"{provider}: {len(current.results)}")
+            if current.error:
+                errors.append(f"{provider}: {current.error}")
+        self.search_status.setText(" | ".join(summaries))
+        self.search_status.setToolTip("\n".join(errors))
+        self.statusBar().showMessage(f"{self.results.count()} results. Double-click to download.")
 
     def search_finished(self):
         self.search_thread.deleteLater()

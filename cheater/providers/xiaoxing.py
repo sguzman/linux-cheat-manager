@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from .mrantifun import Trainer
+from .base import Trainer
 
 SEARCH_URL = "https://www.xiaoxingjie.com/wp-json/wp/v2/search"
 

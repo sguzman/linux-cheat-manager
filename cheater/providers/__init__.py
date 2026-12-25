@@ -1,7 +1,6 @@
-"""Trainer providers."""
+"""Trainer providers supported by the Linux application."""
+from .base import Trainer
+from .fling import FlingProvider
+from .xiaoxing import XiaoXingProvider
 
-from __future__ import annotations
-
-from .mrantifun import MrAntiFunProvider
-
-__all__ = ["MrAntiFunProvider"]
+__all__ = ["Trainer", "FlingProvider", "XiaoXingProvider"]

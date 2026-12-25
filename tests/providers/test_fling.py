@@ -44,3 +44,16 @@ def test_failed_refresh_preserves_search(tmp_path):
         with pytest.raises(requests.HTTPError):
             provider.refresh_index()
         assert provider.search("elden ring")
+
+
+def test_partial_cache_does_not_hide_catalog(tmp_path):
+    import json
+    provider = FlingProvider(tmp_path)
+    provider.cache.write_text(json.dumps([{"title": "Example", "url": "https://flingtrainer.com/trainer/example/"}]))
+    assert provider.search("elden ring")
+    assert provider.search("example")
+
+
+def test_punctuation_normalized(tmp_path):
+    provider = FlingProvider(tmp_path)
+    assert provider.search("baldurs gate 3") == provider.search("Baldur's Gate 3")
