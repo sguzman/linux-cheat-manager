@@ -65,6 +65,28 @@ first release on the source page and retains old files. Game-version
 compatibility still needs your judgment. Encrypted ZIPs can require a password;
 automatic updates cannot supply one.
 
+## Steam and Proton
+
+On x86-64, the default Nix package includes Protontricks for launching Windows
+trainers in the selected Steam game's Proton prefix. The lighter
+`#bottles` package omits Protontricks. The `#steam` package explicitly includes it.
+
+1. Launch the Windows version of your game through Steam with Proton at least
+   once to create its prefix.
+2. Choose **Steam/Proton** as the launch target and refresh the Steam games list.
+3. Select the game, then download a matching trainer or use **Add trainer**.
+4. Select the saved profile and click **Launch game** to start it through Steam.
+5. Once in-game, click **Launch trainer**.
+
+The trainer must match the Windows game version and support Wine/Proton.
+Launching successfully does not guarantee attachment. Use trainers in offline
+single-player games. The manager does not bypass anti-cheat.
+
+The manager detects standard Steam libraries and `STEAM_DIR`. Custom
+`STEAM_COMPAT_DATA_PATH` overrides and Flatpak sandbox permissions may require
+additional configuration. Steam must be installed separately. Native Steam is
+the recommended setup for the Nix Protontricks launcher.
+
 ## Preferences
 
 **Settings** provides a system, light or dark theme, English and Simplified or

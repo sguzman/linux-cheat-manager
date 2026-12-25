@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 from .bottles import Bottles, BottlesError
 from .library import load_profiles, profile_path, save_profiles
 from .native import launch_native
+from . import steam
 from . import downloads
 from .i18n import set_language, tr
 from .settings import apply_theme, load_settings, save_settings, settings_path
@@ -124,17 +125,19 @@ class ProfileDialog(QDialog):
         layout = QFormLayout(self)
         self.name = QLineEdit(profile["name"])
         self.backend = QComboBox()
-        self.backend.addItems(["bottles", "native"])
+        self.backend.addItems(["bottles", "steam", "native"])
         self.backend.setCurrentText(profile.get("backend", "bottles"))
         self.executable = QLineEdit(profile["executable"])
         self.bottle = QComboBox()
         self.bottle.setEditable(True)
         self.bottle.addItems(sorted(set(bottles + [profile["bottle"]])))
         self.bottle.setCurrentText(profile["bottle"])
+        self.steam_appid = QLineEdit(profile.get("steam_appid", ""))
+        self.steam_appid.setPlaceholderText("Steam App ID")
         self.game = QLineEdit(profile.get("game", ""))
         self.game.setPlaceholderText(tr("Optional Bottles program name"))
         for label, widget in (("Name", self.name), ("Trainer type", self.backend), ("Trainer path", self.executable),
-                              ("Bottle", self.bottle), ("Game program", self.game)):
+                              ("Bottle", self.bottle), ("Steam App ID", self.steam_appid), ("Game program", self.game)):
             layout.addRow(tr(label), widget)
         self.auto_update = QCheckBox(tr("Auto-update latest FLiNG version"))
         self.auto_update.setChecked(profile.get("auto_update", False))
@@ -149,6 +152,10 @@ class ProfileDialog(QDialog):
         required = [self.name.text().strip(), self.executable.text().strip()]
         if self.backend.currentText() == "bottles":
             required.append(self.bottle.currentText().strip())
+        if self.backend.currentText() == "steam":
+            if not self.steam_appid.text().strip().isdigit():
+                QMessageBox.warning(self, tr("Missing fields"), "Enter a valid Steam App ID.")
+                return
         if not all(required):
             QMessageBox.warning(self, tr("Missing fields"), tr("Name and path are required, plus a bottle for Windows trainers."))
             return
@@ -157,7 +164,8 @@ class ProfileDialog(QDialog):
     def profile(self):
         return {"name": self.name.text().strip(), "executable": self.executable.text().strip(),
                 "bottle": self.bottle.currentText().strip(), "game": self.game.text().strip(),
-                "backend": self.backend.currentText(), "auto_update": self.auto_update.isChecked()}
+                "backend": self.backend.currentText(), "steam_appid": self.steam_appid.text().strip(),
+                "auto_update": self.auto_update.isChecked()}
 
 
 class ManagerWindow(QMainWindow):
@@ -187,8 +195,28 @@ class ManagerWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
-        row = QHBoxLayout()
-        layout.addLayout(row)
+        target_row = QHBoxLayout()
+        layout.addLayout(target_row)
+        target_row.addWidget(QLabel(tr("Launch target")))
+        self.target = QComboBox()
+        self.target.addItems(["Bottles", "Steam/Proton"])
+        target_row.addWidget(self.target)
+        self.steam_games = {}
+        self.steam_panel = QWidget()
+        steam_row = QHBoxLayout(self.steam_panel)
+        steam_row.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.steam_panel)
+        steam_row.addWidget(QLabel(tr("Steam game")))
+        self.steam_game = QComboBox()
+        steam_row.addWidget(self.steam_game)
+        steam_refresh = QPushButton(tr("Refresh Steam games"))
+        steam_refresh.clicked.connect(self.refresh_steam)
+        steam_row.addWidget(steam_refresh)
+        self.steam_panel.hide()
+        self.bottle_panel = QWidget()
+        row = QHBoxLayout(self.bottle_panel)
+        row.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.bottle_panel)
         row.addWidget(QLabel(tr("Bottles backend")))
         self.mode = QComboBox()
         self.mode.addItems(["auto", "native", "flatpak"])
@@ -205,6 +233,7 @@ class ManagerWindow(QMainWindow):
         row.addWidget(settings_button)
         self.mode.currentTextChanged.connect(self.refresh)
         self.bottle.currentTextChanged.connect(self.clear_game)
+        self.target.currentTextChanged.connect(self.change_target)
         game_row = QHBoxLayout()
         layout.addLayout(game_row)
         self.game_label = QLabel(tr("Game: none selected"))
@@ -270,6 +299,41 @@ class ManagerWindow(QMainWindow):
         self.update_timer.timeout.connect(self.auto_update)
         self.update_timer.start(24 * 60 * 60 * 1000)
         QTimer.singleShot(3000, self.auto_update)
+
+    def change_target(self, target):
+        is_steam = target == "Steam/Proton"
+        self.steam_panel.setVisible(is_steam)
+        self.bottle_panel.setVisible(not is_steam)
+        self.choose_game_button.setVisible(not is_steam)
+        if is_steam:
+            self.game_label.setText("Steam game selected in the list above.")
+            self.refresh_steam()
+        else:
+            self.clear_game()
+
+    def refresh_steam(self):
+        games = steam.discover_games()
+        self.steam_games = {game.appid: game for game in games}
+        self.steam_game.clear()
+        for game in games:
+            suffix = "" if game.proton_ready else " (no Proton prefix yet)"
+            self.steam_game.addItem(f"{game.name}{suffix}", game.appid)
+        self.statusBar().showMessage(f"Found {len(games)} Steam games.")
+
+    def current_target(self):
+        if self.target.currentText() == "Steam/Proton":
+            appid = self.steam_game.currentData()
+            return f"steam:{appid}" if appid else ""
+        return self.bottle.currentText()
+
+    def target_fields(self, target):
+        if target.startswith("steam:"):
+            appid = target.split(":", 1)[1]
+            game = self.steam_games.get(appid)
+            return {"backend": "steam", "bottle": "", "steam_appid": appid,
+                    "game": game.name if game else ""}
+        game = self.selected_game[1] if self.selected_game and self.selected_game[0] == target else ""
+        return {"bottle": target, "game": game}
 
     def open_settings(self):
         dialog = SettingsDialog(self.settings, self)
@@ -372,12 +436,12 @@ class ManagerWindow(QMainWindow):
 
     def download_selected(self):
         item = self.results.currentItem()
-        bottle = self.bottle.currentText()
+        bottle = self.current_target()
         if not item:
             QMessageBox.information(self, "Download", tr("Select a trainer search result first."))
             return
         if not bottle:
-            QMessageBox.warning(self, tr("Bottle required"), tr("Select the game's bottle first."))
+            QMessageBox.warning(self, tr("Bottle required"), tr("Select a Bottles or Steam game first."))
             return
         page, provider, title = item.data(256), item.data(257), item.data(258)
         if provider == "FLiNG":
@@ -413,15 +477,14 @@ class ManagerWindow(QMainWindow):
         executable = self.choose_executable(files)
         if not executable:
             return
-        game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
-        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": game, "web_url": page}
+        profile = {"name": title, "executable": str(executable), **self.target_fields(bottle), "web_url": page}
         if self.persist(self.profiles + [profile]):
             self.statusBar().showMessage(tr("Downloaded and saved trainer profile."))
 
     def import_archive(self):
-        bottle = self.bottle.currentText()
+        bottle = self.current_target()
         if not bottle:
-            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
+            QMessageBox.information(self, tr("Bottle required"), tr("Select a Bottles or Steam game first."))
             return
         path, _ = QFileDialog.getOpenFileName(self, tr("Select trainer archive"), str(Path.home()),
                                              "Trainer files (*.zip *.exe);;All files (*)")
@@ -434,9 +497,9 @@ class ManagerWindow(QMainWindow):
                             lambda files: self.add_external(files, Path(path).stem, bottle))
 
     def import_link(self):
-        bottle = self.bottle.currentText()
+        bottle = self.current_target()
         if not bottle:
-            QMessageBox.information(self, tr("Bottle required"), tr("Select a bottle first."))
+            QMessageBox.information(self, tr("Bottle required"), tr("Select a Bottles or Steam game first."))
             return
         url, ok = QInputDialog.getText(self, tr("Import direct link"), tr("Public HTTPS ZIP or EXE link"))
         if not ok or not url.strip():
@@ -453,9 +516,8 @@ class ManagerWindow(QMainWindow):
             return
         title, ok = QInputDialog.getText(self, tr("Trainer name"), tr("Name"), text=name)
         if ok and title.strip():
-            game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
             self.persist(self.profiles + [{"name": title.strip(), "executable": str(executable),
-                                          "bottle": bottle, "game": game}])
+                                          **self.target_fields(bottle)}])
 
     def select_release(self, page, title, bottle, releases):
         if not releases:
@@ -485,10 +547,8 @@ class ManagerWindow(QMainWindow):
         executable = self.choose_executable(files)
         if not executable:
             return
-        profile = {"name": title, "executable": str(executable), "bottle": bottle, "game": "",
+        profile = {"name": title, "executable": str(executable), **self.target_fields(bottle),
                    "source_page": page, "source_url": url, "latest": latest, "auto_update": False}
-        if self.selected_game and self.selected_game[0] == bottle:
-            profile["game"] = self.selected_game[1]
         if self.persist(self.profiles + [profile]):
             self.statusBar().showMessage(tr("Downloaded and saved trainer profile."))
 
@@ -582,7 +642,7 @@ class ManagerWindow(QMainWindow):
     def render(self):
         self.trainers.clear()
         for profile in self.profiles:
-            target = profile["bottle"] or "Linux"
+            target = (profile.get("game") or profile.get("steam_appid", "Steam")) if profile.get("backend") == "steam" else (profile["bottle"] or "Linux")
             self.trainers.addItem(f"{profile['name']} — {target} ({profile.get('backend', 'bottles')})")
 
     def persist(self, profiles):
@@ -599,17 +659,16 @@ class ManagerWindow(QMainWindow):
         return True
 
     def add(self):
-        bottle = self.bottle.currentText()
+        bottle = self.current_target()
         if not bottle:
-            QMessageBox.warning(self, tr("Bottle required"), "Refresh and select the game's bottle first.")
+            QMessageBox.warning(self, tr("Launch target required"), "Select a Bottles or Steam game first.")
             return
         filename, _ = QFileDialog.getOpenFileName(self, tr("Select Windows trainer"), str(Path.home()), "Executables (*.exe);;All files (*)")
         if not filename:
             return
         name, ok = QInputDialog.getText(self, tr("Trainer name"), "Name", text=Path(filename).stem)
         if ok and name.strip():
-            game = self.selected_game[1] if self.selected_game and self.selected_game[0] == bottle else ""
-            self.persist(self.profiles + [{"name": name.strip(), "executable": filename, "bottle": bottle, "game": game}])
+            self.persist(self.profiles + [{"name": name.strip(), "executable": filename, **self.target_fields(bottle)}])
 
     def add_native(self):
         filename, _ = QFileDialog.getOpenFileName(self, tr("Select Linux trainer"), str(Path.home()))
@@ -640,6 +699,13 @@ class ManagerWindow(QMainWindow):
         if row < 0:
             return
         profile = self.profiles[row]
+        if profile.get("backend") == "steam":
+            try:
+                steam.launch_game(profile.get("steam_appid", ""))
+                self.statusBar().showMessage("Steam game launch requested.")
+            except steam.SteamError as exc:
+                QMessageBox.warning(self, tr("Launch failed"), str(exc))
+            return
         if not profile.get("game"):
             QMessageBox.information(self, tr("Game required"), tr("Edit the profile and enter its Bottles program name."))
             return
@@ -659,6 +725,10 @@ class ManagerWindow(QMainWindow):
             QMessageBox.warning(self, tr("Missing trainer"), profile["executable"])
             return
         try:
+            if profile.get("backend") == "steam":
+                steam.launch_trainer(profile.get("steam_appid", ""), profile["executable"])
+                self.statusBar().showMessage("Trainer launch requested through Protontricks.")
+                return
             if profile.get("backend", "bottles") == "native":
                 launch_native(profile["executable"])
                 self.statusBar().showMessage(tr("Native trainer launch requested."))
@@ -666,7 +736,7 @@ class ManagerWindow(QMainWindow):
             backend = self.bottles or Bottles(self.mode.currentText())
             backend.launch(profile["bottle"], profile["executable"])
             self.statusBar().showMessage(tr("Launch requested through Bottles; check Bottles for errors."))
-        except (BottlesError, ValueError) as exc:
+        except (BottlesError, steam.SteamError, ValueError) as exc:
             QMessageBox.warning(self, tr("Launch failed"), str(exc))
 
     def remove(self):

@@ -3,6 +3,11 @@ LANGUAGE = "en"
 
 # English UI strings are the stable translation keys.
 STRINGS = {
+    "Launch target": ("启动目标", "啟動目標"),
+    "Steam game": ("Steam 游戏", "Steam 遊戲"),
+    "Refresh Steam games": ("刷新 Steam 游戏", "重新整理 Steam 遊戲"),
+    "Steam App ID": ("Steam 应用 ID", "Steam 應用程式 ID"),
+    "Launch target required": ("需要启动目标", "需要啟動目標"),
     "Settings": ("设置", "設定"),
     "Bottles backend": ("Bottles 后端", "Bottles 後端"),
     "Refresh bottles": ("刷新容器", "重新整理容器"),

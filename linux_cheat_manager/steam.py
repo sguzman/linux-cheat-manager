@@ -1,0 +1,140 @@
+"""Discover Steam libraries and launch trainers in the matching Proton prefix."""
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+
+class SteamError(RuntimeError):
+    pass
+
+
+def read_vdf(path):
+    """Read the quoted-key/value subset of Valve KeyValues used by manifests."""
+    text = re.sub(r"(?m)^\s*//.*$", "", path.read_text(encoding="utf-8-sig"))
+    tokens = iter(re.findall(r'"(?:\\.|[^"\\])*"|[{}]', text))
+
+    def unquote(token):
+        if not token.startswith('"'):
+            raise ValueError("Invalid VDF key or value")
+        return re.sub(r'\\(["\\])', r'\1', token[1:-1])
+
+    def parse(nested=False):
+        result = {}
+        for token in tokens:
+            if token == "}":
+                if nested:
+                    return result
+                raise ValueError("Unexpected VDF closing brace")
+            key = unquote(token).casefold()
+            value = next(tokens, None)
+            if value is None:
+                raise ValueError("Incomplete VDF")
+            result[key] = parse(True) if value == "{" else unquote(value)
+        if nested:
+            raise ValueError("Unclosed VDF")
+        return result
+
+    return parse()
+
+
+@dataclass(frozen=True)
+class SteamGame:
+    appid: str
+    name: str
+    root: Path
+    prefix: Path
+
+    @property
+    def proton_ready(self):
+        return self.prefix.is_dir()
+
+
+def steam_roots():
+    home = Path.home()
+    candidates = [
+        Path(os.environ["STEAM_DIR"]).expanduser()
+    ] if os.environ.get("STEAM_DIR") else []
+    candidates += [
+        home / ".local/share/Steam", home / ".steam/steam",
+        home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+    ]
+    roots = []
+    for path in candidates:
+        path = path.resolve()
+        if (path / "steamapps").is_dir() and path not in roots:
+            roots.append(path)
+    return roots
+
+
+def discover_games(roots=None):
+    games = {}
+    for root in steam_roots() if roots is None else roots:
+        libraries = [root]
+        folders = root / "steamapps/libraryfolders.vdf"
+        try:
+            data = read_vdf(folders).get("libraryfolders", {})
+            for key, entry in data.items():
+                if key.isdigit():
+                    location = entry.get("path") if isinstance(entry, dict) else entry
+                    if isinstance(location, str) and location:
+                        libraries.append(Path(location))
+        except (OSError, ValueError):
+            pass
+        for library in dict.fromkeys(p.resolve() for p in libraries):
+            for manifest in (library / "steamapps").glob("appmanifest_*.acf"):
+                try:
+                    state = read_vdf(manifest).get("appstate", {})
+                    appid, name = state.get("appid", ""), state.get("name", "")
+                    if not isinstance(appid, str) or not appid.isdigit() or not isinstance(name, str) or not name:
+                        continue
+                    flags = state.get("stateflags")
+                    if flags is not None and (not flags.isdigit() or not (int(flags) & 4)):
+                        continue
+                    prefix = library / "steamapps/compatdata" / appid / "pfx"
+                    games.setdefault(appid, SteamGame(appid, name, root, prefix))
+                except (OSError, ValueError):
+                    continue
+    return sorted(games.values(), key=lambda game: game.name.casefold())
+
+
+def find_game(appid, roots=None):
+    if not isinstance(appid, str) or not appid.isdigit():
+        raise SteamError("A valid Steam App ID is required.")
+    for game in discover_games(roots):
+        if game.appid == appid:
+            return game
+    raise SteamError("Steam game was not found. Refresh the Steam library.")
+
+
+def launch_trainer(appid, executable):
+    game = find_game(appid)
+    if not game.proton_ready:
+        raise SteamError("Launch this game through Proton in Steam once to create its prefix.")
+    if not Path(executable).is_file():
+        raise SteamError("The trainer executable was not found.")
+    launcher = shutil.which("protontricks-launch")
+    if not launcher:
+        raise SteamError("Protontricks is missing. Run the Nix #steam package or install protontricks-launch.")
+    env = dict(os.environ, STEAM_DIR=str(game.root))
+    try:
+        return subprocess.Popen([launcher, "--appid", appid, str(Path(executable).resolve())], env=env)
+    except OSError as exc:
+        raise SteamError(f"Could not launch Protontricks: {exc}") from exc
+
+
+def launch_game(appid):
+    game = find_game(appid)
+    flatpak_root = ".var/app/com.valvesoftware.Steam/" in str(game.root)
+    if flatpak_root and shutil.which("flatpak"):
+        command = ["flatpak", "run", "com.valvesoftware.Steam", "-applaunch", appid]
+    elif shutil.which("steam"):
+        command = ["steam", "-applaunch", appid]
+    else:
+        raise SteamError("Steam is not available on PATH.")
+    try:
+        return subprocess.Popen(command)
+    except OSError as exc:
+        raise SteamError(f"Could not launch Steam: {exc}") from exc

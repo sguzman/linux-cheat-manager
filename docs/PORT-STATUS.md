@@ -3,6 +3,7 @@
 | Feature | State |
 | --- | --- |
 | Bottles native and Flatpak discovery | Implemented |
+| Steam library discovery and Proton trainer launch | Implemented through Protontricks; live attachment unverified |
 | Associate and launch a Bottles game and trainer | Implemented |
 | Edit, remove and persist profiles | Implemented |
 | Linux-native trainer launch | Implemented |

@@ -9,9 +9,10 @@
       forSystems = nixpkgs.lib.genAttrs systems;
     in {
       packages = forSystems (system:
-        let pkgs = import nixpkgs { inherit system; };
-        in {
-          default = pkgs.python3Packages.buildPythonApplication {
+        let
+          pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
+          hasProton = system == "x86_64-linux";
+          mkManager = withSteam: pkgs.python3Packages.buildPythonApplication {
             pname = "linux-cheat-manager";
             version = "0.1.0";
             pyproject = true;
@@ -21,6 +22,8 @@
             makeWrapperArgs = [
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
               "--prefix" "QT_PLUGIN_PATH" ":" "${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}"
+            ] ++ pkgs.lib.optionals withSteam [
+              "--prefix" "PATH" ":" "${pkgs.protontricks}/bin"
             ];
             nativeCheckInputs = [ pkgs.python3Packages.pytest ];
             checkPhase = ''
@@ -31,6 +34,11 @@
               runHook postCheck
             '';
           };
+        in {
+          default = mkManager hasProton;
+          bottles = mkManager false;
+        } // pkgs.lib.optionalAttrs hasProton {
+          steam = mkManager true;
         });
       devShells = forSystems (system:
         let pkgs = import nixpkgs { inherit system; };
